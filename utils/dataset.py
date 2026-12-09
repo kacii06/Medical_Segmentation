@@ -1,213 +1,278 @@
-"""
-=============================================================================
-Dataset & DataLoader cho Phân đoạn ảnh y tế:
-- Tương thích tốt với Kvasir-SEG, ISIC (Skin Lesion), VinDr-CXR hoặc dataset bất kỳ
-- Hỗ trợ ghép cặp linh hoạt giữa ảnh gốc (images/) và mặt nạ (masks/)
-- Tích hợp Data Augmentation (lật ngang, lật dọc, xoay góc, chuẩn hóa)
-=============================================================================
-"""
-
-import os
 import glob
+import os
+import shutil
+import ssl
+import urllib.request
+import zipfile
 from pathlib import Path
-from typing import List, Tuple, Optional, Callable
-from PIL import Image
+
+import certifi
 import numpy as np
 import torch
-from torch.utils.data import Dataset, DataLoader, random_split
 import torchvision.transforms.functional as TF
-import random
+from PIL import Image
+from torch.utils.data import Dataset
+
+context = ssl.create_default_context(cafile=certifi.where())
+
+IMAGENET_MEAN = [0.485, 0.456, 0.406]
+IMAGENET_STD = [0.229, 0.224, 0.225]
+
+# Kvasir-SEG (polyp segmentation) on Kaggle:
+#   curl -L -o ~/Downloads/kvasir-seg.zip \
+#     https://www.kaggle.com/api/v1/datasets/download/fkarimovv/kvasir-seg
+KVASIR_URL = "https://www.kaggle.com/api/v1/datasets/download/fkarimovv/kvasir-seg"
 
 
 class MedicalSegmentationDataset(Dataset):
     """
-    Dataset chuẩn cho bài toán phân đoạn ảnh y tế nhị phân:
-    - Đọc ảnh RGB (hoặc Grayscale) và mặt nạ nhãn nhị phân (0 hoặc 255/1).
-    - Chuẩn hóa mặt nạ về tensor [1, H, W] với giá trị 0.0 hoặc 1.0.
+    Map-style dataset for binary medical image segmentation.
+
+    Reads an RGB image and its binary mask, resizes both, optionally applies a
+    joint augmentation and returns ``(image [3,H,W], mask [1,H,W])``.
     """
 
     def __init__(
         self,
-        image_paths: List[str],
-        mask_paths: List[str],
-        img_size: Tuple[int, int] = (256, 256),
-        is_train: bool = True,
-        augment: bool = True
+        image_paths,
+        mask_paths,
+        img_size=(256, 256),
+        augment=False,
     ):
         super().__init__()
-        assert len(image_paths) == len(mask_paths), f"Số lượng ảnh ({len(image_paths)}) và mask ({len(mask_paths)}) phải bằng nhau!"
-        self.image_paths = image_paths
-        self.mask_paths = mask_paths
-        self.img_size = img_size
-        self.is_train = is_train
-        self.augment = augment and is_train
+        assert len(image_paths) == len(mask_paths), (
+            f"Number of images ({len(image_paths)}) and masks ({len(mask_paths)}) must match"
+        )
+        self.image_paths = list(image_paths)
+        self.mask_paths = list(mask_paths)
+        self.img_size = tuple(img_size)
+        self.augment = augment
 
-    def __len__(self) -> int:
+    def __len__(self):
         return len(self.image_paths)
 
-    def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor]:
-        img_path = self.image_paths[idx]
-        mask_path = self.mask_paths[idx]
+    def __getitem__(self, idx):
+        image = Image.open(self.image_paths[idx]).convert("RGB")
+        mask = Image.open(self.mask_paths[idx]).convert("L")
 
-        # Đọc ảnh gốc (RGB)
-        image = Image.open(img_path).convert("RGB")
-        # Đọc mask nhãn (Grayscale 'L')
-        mask = Image.open(mask_path).convert("L")
+        image = image.resize(self.img_size, Image.Resampling.BILINEAR)
+        mask = mask.resize(self.img_size, Image.Resampling.NEAREST)
 
-        # Resize ảnh và mask về kích thước mục tiêu
-        image = image.resize(self.img_size, Image.BILINEAR)
-        mask = mask.resize(self.img_size, Image.NEAREST)
+        image = TF.to_tensor(image)  # [3,H,W] in [0,1]
+        mask = torch.from_numpy(
+            (np.array(mask, dtype=np.float32) > 127.5).astype(np.float32)
+        ).unsqueeze(0)  # [1,H,W] in {0,1}
 
-        # Chuyển đổi sang Tensor
-        image_tensor = TF.to_tensor(image)  # [3, H, W], giá trị [0.0, 1.0]
-
-        # Mask: ngưỡng hóa để đảm bảo nhị phân 0.0 hoặc 1.0
-        mask_np = np.array(mask, dtype=np.float32)
-        mask_np = (mask_np > 127.5).astype(np.float32)
-        mask_tensor = torch.from_numpy(mask_np).unsqueeze(0)  # [1, H, W]
-
-        # Data Augmentation đồng thời cho cả ảnh và mask (chỉ khi train)
         if self.augment:
-            # Lật ngang (Horizontal Flip) với xác suất 50%
-            if random.random() > 0.5:
-                image_tensor = TF.hflip(image_tensor)
-                mask_tensor = TF.hflip(mask_tensor)
+            rand = lambda: torch.rand(1).item()
+            uniform = lambda low, high: torch.empty(1).uniform_(low, high).item()
 
-            # Lật dọc (Vertical Flip) với xác suất 50%
-            if random.random() > 0.5:
-                image_tensor = TF.vflip(image_tensor)
-                mask_tensor = TF.vflip(mask_tensor)
+            if rand() > 0.5:
+                image, mask = TF.hflip(image), TF.hflip(mask)
+            if rand() > 0.5:
+                image, mask = TF.vflip(image), TF.vflip(mask)
+            if rand() > 0.2:
+                angle = uniform(-180.0, 180.0)
+                translate = [
+                    uniform(-0.08, 0.08) * self.img_size[1],
+                    uniform(-0.08, 0.08) * self.img_size[0],
+                ]
+                scale = uniform(0.85, 1.20)
+                shear = [uniform(-8.0, 8.0)]
 
-            # Xoay góc ngẫu nhiên (90, 180, 270 độ)
-            angle = random.choice([0, 90, 180, 270])
-            if angle > 0:
-                image_tensor = TF.rotate(image_tensor, angle)
-                mask_tensor = TF.rotate(mask_tensor, angle)
+                image = TF.affine(
+                    image,
+                    angle=angle,
+                    translate=translate,
+                    scale=scale,
+                    shear=shear,
+                    interpolation=TF.InterpolationMode.BILINEAR,
+                    fill=[0],
+                )
+                mask = TF.affine(
+                    mask,
+                    angle=angle,
+                    translate=translate,
+                    scale=scale,
+                    shear=shear,
+                    interpolation=TF.InterpolationMode.NEAREST,
+                    fill=[0],
+                )
 
-        # Chuẩn hóa ảnh theo ImageNet Mean/Std (rất tốt khi dùng Pretrained Backbone)
-        normalize = TF.normalize(
-            image_tensor,
-            mean=[0.485, 0.456, 0.406],
-            std=[0.229, 0.224, 0.225]
-        )
+            if rand() > 0.3:
+                image = TF.adjust_brightness(image, uniform(0.8, 1.2))
+                image = TF.adjust_contrast(image, uniform(0.8, 1.2))
+                image = TF.adjust_saturation(image, uniform(0.85, 1.15))
+                image = TF.adjust_hue(image, uniform(-0.03, 0.03))
+            if rand() > 0.8:
+                image = TF.gaussian_blur(image, kernel_size=[3, 3])
 
-        return normalize, mask_tensor
+        image = TF.normalize(image, mean=IMAGENET_MEAN, std=IMAGENET_STD)
+        return image, mask
 
 
-def find_image_mask_pairs(data_dir: str) -> Tuple[List[str], List[str]]:
+def _locate_dirs(data_dir):
     """
-    Tự động tìm kiếm và ghép cặp ảnh gốc và mask từ thư mục dữ liệu:
-    Hỗ trợ các cấu trúc thư mục:
-    - data_dir/images và data_dir/masks
-    - data_dir/train/images và data_dir/train/masks
-    - hoặc file cùng tên với hậu tố mask/segmentation
+    Find the folders holding images and masks. Looks for sibling ``images`` / ``masks``
+    folders anywhere below ``data_dir`` (case-insensitive), which also covers a freshly
+    unzipped download that adds one or two wrapper folders. Falls back to ``data_dir`` itself.
+    """
+    if os.path.isdir(data_dir):
+        for dirpath, dirnames, _ in os.walk(data_dir):
+            lowered = {d.lower(): d for d in sorted(dirnames)}
+            if "images" in lowered and "masks" in lowered:
+                return (
+                    os.path.join(dirpath, lowered["images"]),
+                    os.path.join(dirpath, lowered["masks"]),
+                )
+    return data_dir, data_dir
+
+
+def find_image_mask_pairs(data_dir):
+    """
+    Pair images with masks. Supports ``images/`` + ``masks/`` sub-folders (at any depth below
+    ``data_dir``), or everything in one folder using ``_mask`` / ``_segmentation`` suffixes.
     """
     valid_exts = ("*.jpg", "*.jpeg", "*.png", "*.bmp", "*.tif", "*.tiff")
 
-    images_dir = os.path.join(data_dir, "images")
-    masks_dir = os.path.join(data_dir, "masks")
-
-    if not os.path.exists(images_dir) or not os.path.exists(masks_dir):
-        # Thử tìm trực tiếp trong data_dir
-        images_dir = data_dir
-        masks_dir = data_dir
+    images_dir, masks_dir = _locate_dirs(data_dir)
 
     all_images = []
     for ext in valid_exts:
         all_images.extend(glob.glob(os.path.join(images_dir, ext)))
         all_images.extend(glob.glob(os.path.join(images_dir, ext.upper())))
+    all_images = sorted(set(all_images))
 
-    # Lọc bỏ các file mask nằm chung thư mục nếu có
-    image_files = [f for f in all_images if "_mask" not in f.lower() and "_segmentation" not in f.lower()]
-    image_files.sort()
+    image_files = [
+        f
+        for f in all_images
+        if "_mask" not in f.lower() and "_segmentation" not in f.lower()
+    ]
 
-    paired_images = []
-    paired_masks = []
-
+    paired_images, paired_masks = [], []
     for img_path in image_files:
         stem = Path(img_path).stem
-
-        # Danh sách các tên mask khả dĩ
-        candidate_names = [
-            f"{stem}.png", f"{stem}.jpg", f"{stem}.jpeg",
-            f"{stem}_mask.png", f"{stem}_mask.jpg",
-            f"{stem}_segmentation.png", f"{stem}_segmentation.jpg"
+        candidates = [
+            f"{stem}.png",
+            f"{stem}.jpg",
+            f"{stem}.jpeg",
+            f"{stem}_mask.png",
+            f"{stem}_mask.jpg",
+            f"{stem}_segmentation.png",
+            f"{stem}_segmentation.jpg",
         ]
-
-        found_mask = None
-        for c_name in candidate_names:
-            c_path = os.path.join(masks_dir, c_name)
-            if os.path.exists(c_path):
-                found_mask = c_path
+        for name in candidates:
+            mask_path = os.path.join(masks_dir, name)
+            # when images and masks share a folder, never pair an image with itself
+            if os.path.exists(mask_path) and mask_path != img_path:
+                paired_images.append(img_path)
+                paired_masks.append(mask_path)
                 break
-
-        if found_mask is not None:
-            paired_images.append(img_path)
-            paired_masks.append(found_mask)
 
     return paired_images, paired_masks
 
 
-def get_dataloaders(
-    data_dir: str,
-    img_size: Tuple[int, int] = (256, 256),
-    batch_size: int = 8,
-    train_ratio: float = 0.8,
-    val_ratio: float = 0.1,
-    num_workers: int = 0,
-    seed: int = 42
-) -> Tuple[DataLoader, DataLoader, DataLoader]:
-    """
-    Tạo 3 DataLoaders: Train, Validation và Test
-    """
-    image_paths, mask_paths = find_image_mask_pairs(data_dir)
-    total_samples = len(image_paths)
+def download_kvasir(data_dir, url=KVASIR_URL):
+    """Download the Kvasir-SEG zip from Kaggle into ``data_dir`` and extract it there."""
+    data_dir = Path(data_dir)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    zip_path = data_dir / "kvasir-seg.zip"
 
-    if total_samples == 0:
+    print(f"Downloading Kvasir-SEG from {url} ...")
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with (
+            urllib.request.urlopen(request, timeout=60, context=context) as response,
+            open(zip_path, "wb") as out,
+        ):
+            shutil.copyfileobj(response, out)
+    except OSError as e:
+        zip_path.unlink(missing_ok=True)
+        raise RuntimeError(
+            f"Could not download Kvasir-SEG ({e}). Download it manually with\n"
+            f"  curl -L -o kvasir-seg.zip {url}\n"
+            f"and unzip it into '{data_dir}'."
+        ) from e
+
+    if not zipfile.is_zipfile(zip_path):
+        zip_path.unlink(missing_ok=True)
+        raise RuntimeError(f"The file downloaded from {url} is not a zip archive.")
+    with zipfile.ZipFile(zip_path) as archive:
+        archive.extractall(data_dir)
+    zip_path.unlink()
+    print(f"Extracted Kvasir-SEG to {data_dir}")
+
+
+def ensure_dataset(data_dir, download=True):
+    """Make sure ``data_dir`` holds image/mask pairs, downloading Kvasir-SEG when it does not."""
+    if find_image_mask_pairs(data_dir)[0]:
+        return
+    if not download:
         raise FileNotFoundError(
-            f"Không tìm thấy cặp ảnh và mask nào trong thư mục '{data_dir}'!\n"
-            f"Hãy đảm bảo thư mục có chứa 'images/' và 'masks/' với các file ảnh hợp lệ."
+            f"No image/mask pairs found in '{data_dir}' and download is disabled "
+            "(config data_loader.download)."
+        )
+    print(f"No image/mask pairs found in '{data_dir}'.")
+    download_kvasir(data_dir)
+    if not find_image_mask_pairs(data_dir)[0]:
+        raise FileNotFoundError(
+            f"Downloaded Kvasir-SEG into '{data_dir}' but found no image/mask pairs in it."
         )
 
-    # Xáo trộn có kiểm soát bằng seed
-    rng = random.Random(seed)
-    indices = list(range(total_samples))
+
+def split_indices(n, val_ratio, test_ratio, seed=123):
+    """Deterministic train / val / test index split."""
+    rng = np.random.default_rng(seed)
+    indices = list(range(n))
     rng.shuffle(indices)
 
-    n_train = int(total_samples * train_ratio)
-    n_val = int(total_samples * val_ratio)
-    n_test = total_samples - n_train - n_val
-
-    # Đảm bảo ít nhất 1 sample cho val và test nếu tổng số lượng nhỏ
-    if n_val == 0 and total_samples >= 2:
+    n_val = int(n * val_ratio)
+    n_test = int(n * test_ratio)
+    # keep at least one sample in val / test when the dataset is tiny
+    if val_ratio > 0 and n_val == 0 and n >= 3:
         n_val = 1
-        n_train -= 1
-    if n_test == 0 and total_samples >= 3:
+    if test_ratio > 0 and n_test == 0 and n >= 3:
         n_test = 1
-        n_train -= 1
+    n_train = n - n_val - n_test
 
     train_idx = indices[:n_train]
-    val_idx = indices[n_train:n_train + n_val]
-    test_idx = indices[n_train + n_val:]
+    val_idx = indices[n_train : n_train + n_val]
+    test_idx = indices[n_train + n_val :]
+    return train_idx, val_idx, test_idx
 
-    train_imgs = [image_paths[i] for i in train_idx]
-    train_masks = [mask_paths[i] for i in train_idx]
 
-    val_imgs = [image_paths[i] for i in val_idx]
-    val_masks = [mask_paths[i] for i in val_idx]
+def build_datasets(data_dir, img_size, val_ratio, test_ratio, seed=123, download=True):
+    """
+    Build the train / val / test map-style datasets from a data directory.
+    If the directory has no image/mask pairs and ``download`` is true, Kvasir-SEG is
+    downloaded and extracted into it first.
+    """
+    ensure_dataset(data_dir, download)
+    image_paths, mask_paths = find_image_mask_pairs(data_dir)
 
-    test_imgs = [image_paths[i] for i in test_idx]
-    test_masks = [mask_paths[i] for i in test_idx]
+    train_idx, val_idx, test_idx = split_indices(
+        len(image_paths), val_ratio, test_ratio, seed
+    )
 
-    # Khởi tạo datasets
-    train_dataset = MedicalSegmentationDataset(train_imgs, train_masks, img_size=img_size, is_train=True, augment=True)
-    val_dataset = MedicalSegmentationDataset(val_imgs, val_masks, img_size=img_size, is_train=False, augment=False)
-    test_dataset = MedicalSegmentationDataset(test_imgs, test_masks, img_size=img_size, is_train=False, augment=False)
+    def make(idx, augment):
+        return MedicalSegmentationDataset(
+            [image_paths[i] for i in idx],
+            [mask_paths[i] for i in idx],
+            img_size=img_size,
+            augment=augment,
+        )
 
-    # DataLoaders
-    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=num_workers, pin_memory=True)
-    val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=True)
-    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=True)
+    return make(train_idx, True), make(val_idx, False), make(test_idx, False)
 
-    print(f"Dataset split: Train = {len(train_dataset)}, Val = {len(val_dataset)}, Test = {len(test_dataset)} (Tổng: {total_samples})")
-    return train_loader, val_loader, test_loader
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Download Kvasir-SEG (Kaggle) into a folder"
+    )
+    parser.add_argument("--dir", default="data/kvasir-seg")
+    args = parser.parse_args()
+    ensure_dataset(args.dir, download=True)
+    pairs = find_image_mask_pairs(args.dir)[0]
+    print(f"{len(pairs)} image/mask pairs ready in {args.dir}")

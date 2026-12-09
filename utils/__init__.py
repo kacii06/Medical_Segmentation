@@ -1,10 +1,10 @@
-from .metrics import dice_coeff, iou_score, calculate_metrics
-from losses.losses import DiceLoss, BCEDiceLoss
+from .metrics import calculate_metrics, dice_coeff, iou_score
+from .util import *
 
 __all__ = [
+    "BCEDiceLoss",
+    "DiceLoss",
+    "calculate_metrics",
     "dice_coeff",
     "iou_score",
-    "calculate_metrics",
-    "DiceLoss",
-    "BCEDiceLoss",
 ]
