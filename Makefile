@@ -56,11 +56,8 @@ run:
 	export LIBRARY_PATH="/run/opengl-driver/lib:$$LIBRARY_PATH"; \
 	export LD_LIBRARY_PATH="/run/opengl-driver/lib:$$LD_LIBRARY_PATH"; \
 	\
-	echo "===== Scratch U-Net ====="; \
-	.venv/bin/python main.py --model scratch --lr 1e-3; \
-	\
 	echo "===== ResNet34 U-Net ====="; \
-	.venv/bin/python main.py --model pretrained --backbone resnet34 --lr 3e-4; \
+	.venv/bin/python main.py --model pretrained --backbone resnet34 --lr 3e-4 --dataset isic; \
 	\
 	echo "===== SegFormer MiT-B0 ====="; \
-	.venv/bin/python main.py --model segformer --segformer_name nvidia/mit-b0 --lr 1e-4
+	.venv/bin/python main.py --model segformer --segformer_name nvidia/mit-b0 --lr 1e-4 --dataset isic

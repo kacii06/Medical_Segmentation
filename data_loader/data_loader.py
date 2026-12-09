@@ -1,22 +1,19 @@
 import torch
 from torch.utils.data import DataLoader
 
-from .dataset import build_datasets
+from .dataset import build_datasets, normalize_dataset_name, resolve_data_dir
 
 
 class MedicalDataLoader(DataLoader):
     """
-    Training DataLoader over a regular (map-style) dataset.
-
-    Same interface as dluet's ``IDataLoader``: the object itself iterates the
-    training split, ``split_validation()`` returns the validation loader, and
-    ``split_test()`` returns the test loader.
+    Training DataLoader over a regular (map-style) dataset supporting
+    ``kvasir``, ``isic``, and ``vindr-cxr``.
     """
 
     def __init__(
         self,
-        data_dir,
-        batch_size,
+        data_dir=None,
+        batch_size=8,
         num_workers=0,
         img_size=256,
         validation_split=0.1,
@@ -24,12 +21,22 @@ class MedicalDataLoader(DataLoader):
         seed=123,
         collate_fn=None,
         download=True,
+        dataset="kvasir",
     ):
+        self.dataset_name = normalize_dataset_name(dataset)
+        self.data_dir = resolve_data_dir(data_dir, self.dataset_name)
+
         img_size = (
             (img_size, img_size) if isinstance(img_size, int) else tuple(img_size)
         )
         train_ds, valid_ds, test_ds = build_datasets(
-            data_dir, img_size, validation_split, test_split, seed, download
+            data_dir=self.data_dir,
+            img_size=img_size,
+            val_ratio=validation_split,
+            test_ratio=test_split,
+            seed=seed,
+            download=download,
+            dataset=self.dataset_name,
         )
         self.n_samples = len(train_ds)
         self.img_size = img_size
@@ -42,7 +49,7 @@ class MedicalDataLoader(DataLoader):
         super().__init__(
             dataset=train_ds,
             batch_size=batch_size,
-            shuffle=True,  # possible because the dataset is map-style
+            shuffle=True,
             num_workers=num_workers,
             collate_fn=collate_fn,
             pin_memory=pin,

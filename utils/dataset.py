@@ -18,18 +18,89 @@ context = ssl.create_default_context(cafile=certifi.where())
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
 
-# Kvasir-SEG (polyp segmentation) on Kaggle:
-#   curl -L -o ~/Downloads/kvasir-seg.zip \
-#     https://www.kaggle.com/api/v1/datasets/download/fkarimovv/kvasir-seg
-KVASIR_URL = "https://www.kaggle.com/api/v1/datasets/download/fkarimovv/kvasir-seg"
+DATASET_ALIASES = {
+    "kvasir": "kvasir",
+    "kvasir-seg": "kvasir",
+    "kvasir_seg": "kvasir",
+    "isic": "isic",
+    "isic2018": "isic",
+    "isic-2018": "isic",
+    "isic_2018": "isic",
+    "vindr": "vindr-cxr",
+    "vindr-cxr": "vindr-cxr",
+    "vindr_cxr": "vindr-cxr",
+}
+
+DATASET_CONFIGS = {
+    "kvasir": {
+        "default_dir": "data/kvasir-seg",
+        "url": "https://www.kaggle.com/api/v1/datasets/download/fkarimovv/kvasir-seg",
+        "zip_name": "kvasir-seg.zip",
+        "allow_vflip": True,
+        "allow_color_jitter": True,
+        "manual_hint": (
+            "Download Kvasir-SEG from Kaggle and extract into '{data_dir}' "
+            "so it contains 'images/' and 'masks/'."
+        ),
+    },
+    "isic": {
+        "default_dir": "data/isic",
+        "url": "https://www.kaggle.com/api/v1/datasets/download/tschandl/isic2018-challenge-task1-data-segmentation",
+        "zip_name": "isic2018-seg.zip",
+        "allow_vflip": True,
+        "allow_color_jitter": True,
+        "manual_hint": (
+            "Download ISIC Task 1 Segmentation (e.g., ISIC 2018) and extract into '{data_dir}'. "
+            "Supports 'images/' + 'masks/' or '*_Input/' + '*_GroundTruth/' (*_segmentation.png)."
+        ),
+    },
+    "vindr-cxr": {
+        "default_dir": "data/vindr-cxr",
+        "url": None,  
+        "zip_name": "vindr-cxr.zip",
+        "allow_vflip": False,       
+        "allow_color_jitter": False, 
+        "manual_hint": (
+            "Place preprocessed VinDr-CXR images and binary lesion/lung masks inside '{data_dir}' "
+            "(e.g., '{data_dir}/images/' and '{data_dir}/masks/')."
+        ),
+    },
+}
+
+
+def normalize_dataset_name(dataset):
+    if dataset is None:
+        return "kvasir"
+    key = str(dataset).strip().lower()
+    if key not in DATASET_ALIASES:
+        supported = ", ".join(sorted(DATASET_CONFIGS.keys()))
+        raise ValueError(f"Unsupported dataset '{dataset}'. Choose from: {supported}")
+    return DATASET_ALIASES[key]
+
+
+def resolve_data_dir(data_dir, dataset="kvasir"):
+    """
+    Resolve the target directory for ``dataset``.
+    If ``data_dir`` is None, returns the dataset's default folder (e.g. ``data/isic``).
+    If ``data_dir`` is a shared root like ``data`` (which does not directly hold pairs),
+    automatically scopes it to ``<data_dir>/<dataset-folder>``.
+    """
+    canonical = normalize_dataset_name(dataset)
+    default_dir = Path(DATASET_CONFIGS[canonical]["default_dir"])
+
+    if data_dir is None or str(data_dir).strip() == "":
+        return str(default_dir)
+
+    p = Path(data_dir)
+    if p.name.lower() in {"data", "datasets"} and not find_image_mask_pairs(p)[0]:
+        return str(p / default_dir.name)
+    return str(p)
 
 
 class MedicalSegmentationDataset(Dataset):
     """
-    Map-style dataset for binary medical image segmentation.
-
-    Reads an RGB image and its binary mask, resizes both, optionally applies a
-    joint augmentation and returns ``(image [3,H,W], mask [1,H,W])``.
+    Map-style dataset for binary medical image segmentation (Kvasir-SEG, ISIC, VinDr-CXR).
+    Returns ``(image [3,H,W], mask [1,H,W])``.
     """
 
     def __init__(
@@ -38,6 +109,8 @@ class MedicalSegmentationDataset(Dataset):
         mask_paths,
         img_size=(256, 256),
         augment=False,
+        allow_vflip=True,
+        allow_color_jitter=True,
     ):
         super().__init__()
         assert len(image_paths) == len(mask_paths), (
@@ -47,6 +120,8 @@ class MedicalSegmentationDataset(Dataset):
         self.mask_paths = list(mask_paths)
         self.img_size = tuple(img_size)
         self.augment = augment
+        self.allow_vflip = allow_vflip
+        self.allow_color_jitter = allow_color_jitter
 
     def __len__(self):
         return len(self.image_paths)
@@ -58,27 +133,28 @@ class MedicalSegmentationDataset(Dataset):
         image = image.resize(self.img_size, Image.Resampling.BILINEAR)
         mask = mask.resize(self.img_size, Image.Resampling.NEAREST)
 
-        image = TF.to_tensor(image)  # [3,H,W] in [0,1]
-        mask = torch.from_numpy(
-            (np.array(mask, dtype=np.float32) > 127.5).astype(np.float32)
-        ).unsqueeze(0)  # [1,H,W] in {0,1}
+        image = TF.to_tensor(image)
+
+        # Support both {0, 255} masks (Kvasir/ISIC) and {0, 1} masks (VinDr-CXR)
+        mask_np = np.array(mask, dtype=np.float32)
+        threshold = 127.5 if mask_np.max() > 1.0 else 0.5
+        mask = torch.from_numpy((mask_np > threshold).astype(np.float32)).unsqueeze(0)
 
         if self.augment:
-            rand = lambda: torch.rand(1).item()
-            uniform = lambda low, high: torch.empty(1).uniform_(low, high).item()
-
-            if rand() > 0.5:
+            if np.random.random() < 0.5:
                 image, mask = TF.hflip(image), TF.hflip(mask)
-            if rand() > 0.5:
+
+            if self.allow_vflip and np.random.random() < 0.5:
                 image, mask = TF.vflip(image), TF.vflip(mask)
-            if rand() > 0.2:
-                angle = uniform(-180.0, 180.0)
+
+            if np.random.random() < 0.7:
+                angle = np.random.uniform(-20.0, 20.0)
                 translate = [
-                    uniform(-0.08, 0.08) * self.img_size[1],
-                    uniform(-0.08, 0.08) * self.img_size[0],
+                    np.random.uniform(-0.05, 0.05) * self.img_size[1],
+                    np.random.uniform(-0.05, 0.05) * self.img_size[0],
                 ]
-                scale = uniform(0.85, 1.20)
-                shear = [uniform(-8.0, 8.0)]
+                scale = np.random.uniform(0.9, 1.1)
+                shear = [np.random.uniform(-5.0, 5.0)]
 
                 image = TF.affine(
                     image,
@@ -99,12 +175,14 @@ class MedicalSegmentationDataset(Dataset):
                     fill=[0],
                 )
 
-            if rand() > 0.3:
-                image = TF.adjust_brightness(image, uniform(0.8, 1.2))
-                image = TF.adjust_contrast(image, uniform(0.8, 1.2))
-                image = TF.adjust_saturation(image, uniform(0.85, 1.15))
-                image = TF.adjust_hue(image, uniform(-0.03, 0.03))
-            if rand() > 0.8:
+            if np.random.random() < 0.7:
+                image = TF.adjust_brightness(image, np.random.uniform(0.85, 1.15))
+                image = TF.adjust_contrast(image, np.random.uniform(0.85, 1.15))
+                if self.allow_color_jitter:
+                    image = TF.adjust_saturation(image, np.random.uniform(0.9, 1.1))
+                    image = TF.adjust_hue(image, np.random.uniform(-0.02, 0.02))
+
+            if np.random.random() < 0.1:
                 image = TF.gaussian_blur(image, kernel_size=[3, 3])
 
         image = TF.normalize(image, mean=IMAGENET_MEAN, std=IMAGENET_STD)
@@ -113,28 +191,51 @@ class MedicalSegmentationDataset(Dataset):
 
 def _locate_dirs(data_dir):
     """
-    Find the folders holding images and masks. Looks for sibling ``images`` / ``masks``
-    folders anywhere below ``data_dir`` (case-insensitive), which also covers a freshly
-    unzipped download that adds one or two wrapper folders. Falls back to ``data_dir`` itself.
+    Find sibling folders holding images and masks across Kvasir-SEG, ISIC, and VinDr-CXR:
+    - ``images/`` + ``masks/`` (or ``img/`` + ``mask/`` / ``labels/``)
+    - ISIC folders like ``*Input*`` + ``*GroundTruth*`` / ``*Segmentation*``
+    Falls back to ``(data_dir, data_dir)`` for flat directories.
     """
     if os.path.isdir(data_dir):
         for dirpath, dirnames, _ in os.walk(data_dir):
-            lowered = {d.lower(): d for d in sorted(dirnames)}
-            if "images" in lowered and "masks" in lowered:
+            # Ignore hidden folders and macOS __MACOSX artifacts
+            dirnames[:] = [
+                d for d in sorted(dirnames) if not d.startswith(".") and d != "__MACOSX"
+            ]
+            lowered = {d.lower(): d for d in dirnames}
+
+            # Standard names
+            img_keys = ("images", "image", "imgs", "img")
+            msk_keys = ("masks", "mask", "labels", "label", "ground_truth", "groundtruth")
+            found_img = next((lowered[k] for k in img_keys if k in lowered), None)
+            found_msk = next((lowered[k] for k in msk_keys if k in lowered), None)
+            if found_img and found_msk:
                 return (
-                    os.path.join(dirpath, lowered["images"]),
-                    os.path.join(dirpath, lowered["masks"]),
+                    os.path.join(dirpath, found_img),
+                    os.path.join(dirpath, found_msk),
                 )
-    return data_dir, data_dir
+
+            # ISIC official naming: ISIC2018_Task1-2_Training_Input & ISIC2018_Task1_Training_GroundTruth
+            isic_img = next((orig for low, orig in lowered.items() if "input" in low), None)
+            isic_msk = next(
+                (orig for low, orig in lowered.items() if "groundtruth" in low or "segmentation" in low),
+                None,
+            )
+            if isic_img and isic_msk:
+                return (
+                    os.path.join(dirpath, isic_img),
+                    os.path.join(dirpath, isic_msk),
+                )
+
+    return str(data_dir), str(data_dir)
 
 
 def find_image_mask_pairs(data_dir):
     """
-    Pair images with masks. Supports ``images/`` + ``masks/`` sub-folders (at any depth below
-    ``data_dir``), or everything in one folder using ``_mask`` / ``_segmentation`` suffixes.
+    Pair images with masks across sub-folders or single-folder layouts.
+    Supports suffixes: exact match, ``_mask``, ``_segmentation``, ``_gt``, ``_label``.
     """
     valid_exts = ("*.jpg", "*.jpeg", "*.png", "*.bmp", "*.tif", "*.tiff")
-
     images_dir, masks_dir = _locate_dirs(data_dir)
 
     all_images = []
@@ -143,136 +244,69 @@ def find_image_mask_pairs(data_dir):
         all_images.extend(glob.glob(os.path.join(images_dir, ext.upper())))
     all_images = sorted(set(all_images))
 
+    mask_markers = ("_mask", "_segmentation", "_gt", "_label")
     image_files = [
         f
         for f in all_images
-        if "_mask" not in f.lower() and "_segmentation" not in f.lower()
+        if not Path(f).name.startswith("._")
+        and not any(m in Path(f).stem.lower() for m in mask_markers)
     ]
 
+    # Index masks by filename for O(1) lookup (fast even on large ISIC / VinDr datasets)
+    mask_lookup = {}
+    if os.path.isdir(masks_dir):
+        for fname in os.listdir(masks_dir):
+            if not fname.startswith("._"):
+                mask_lookup[fname.lower()] = os.path.join(masks_dir, fname)
+
     paired_images, paired_masks = [], []
+    suffixes = ("", "_mask", "_segmentation", "_gt", "_label")
+    exts = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff")
+
     for img_path in image_files:
-        stem = Path(img_path).stem
-        candidates = [
-            f"{stem}.png",
-            f"{stem}.jpg",
-            f"{stem}.jpeg",
-            f"{stem}_mask.png",
-            f"{stem}_mask.jpg",
-            f"{stem}_segmentation.png",
-            f"{stem}_segmentation.jpg",
-        ]
-        for name in candidates:
-            mask_path = os.path.join(masks_dir, name)
-            # when images and masks share a folder, never pair an image with itself
-            if os.path.exists(mask_path) and mask_path != img_path:
-                paired_images.append(img_path)
-                paired_masks.append(mask_path)
+        stem = Path(img_path).stem.lower()
+        for suf in suffixes:
+            matched = False
+            for ext in exts:
+                candidate_key = f"{stem}{suf}{ext}"
+                mask_path = mask_lookup.get(candidate_key)
+                if mask_path and os.path.abspath(mask_path) != os.path.abspath(img_path):
+                    paired_images.append(img_path)
+                    paired_masks.append(mask_path)
+                    matched = True
+                    break
+            if matched:
                 break
 
     return paired_images, paired_masks
 
 
-def download_kvasir(data_dir, url=KVASIR_URL):
-    """Download the Kvasir-SEG zip from Kaggle into ``data_dir`` and extract it there."""
+def download_dataset(data_dir, dataset="kvasir", url=None):
+    """Download and extract a supported dataset into ``data_dir`` if a public URL exists."""
+    canonical = normalize_dataset_name(dataset)
+    cfg = DATASET_CONFIGS[canonical]
+    target_url = url or cfg["url"]
+
+    if not target_url:
+        raise RuntimeError(
+            f"Automatic download is not available for '{canonical}'.\n"
+            + cfg["manual_hint"].format(data_dir=data_dir)
+        )
+
     data_dir = Path(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = data_dir / "kvasir-seg.zip"
+    zip_path = data_dir / cfg["zip_name"]
 
-    print(f"Downloading Kvasir-SEG from {url} ...")
-    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    print(f"Downloading {canonical} from {target_url} ...")
+    request = urllib.request.Request(target_url, headers={"User-Agent": "Mozilla/5.0"})
     try:
         with (
-            urllib.request.urlopen(request, timeout=60, context=context) as response,
+            urllib.request.urlopen(request, timeout=120, context=context) as response,
             open(zip_path, "wb") as out,
         ):
             shutil.copyfileobj(response, out)
     except OSError as e:
         zip_path.unlink(missing_ok=True)
         raise RuntimeError(
-            f"Could not download Kvasir-SEG ({e}). Download it manually with\n"
-            f"  curl -L -o kvasir-seg.zip {url}\n"
-            f"and unzip it into '{data_dir}'."
-        ) from e
-
-    if not zipfile.is_zipfile(zip_path):
-        zip_path.unlink(missing_ok=True)
-        raise RuntimeError(f"The file downloaded from {url} is not a zip archive.")
-    with zipfile.ZipFile(zip_path) as archive:
-        archive.extractall(data_dir)
-    zip_path.unlink()
-    print(f"Extracted Kvasir-SEG to {data_dir}")
-
-
-def ensure_dataset(data_dir, download=True):
-    """Make sure ``data_dir`` holds image/mask pairs, downloading Kvasir-SEG when it does not."""
-    if find_image_mask_pairs(data_dir)[0]:
-        return
-    if not download:
-        raise FileNotFoundError(
-            f"No image/mask pairs found in '{data_dir}' and download is disabled "
-            "(config data_loader.download)."
-        )
-    print(f"No image/mask pairs found in '{data_dir}'.")
-    download_kvasir(data_dir)
-    if not find_image_mask_pairs(data_dir)[0]:
-        raise FileNotFoundError(
-            f"Downloaded Kvasir-SEG into '{data_dir}' but found no image/mask pairs in it."
-        )
-
-
-def split_indices(n, val_ratio, test_ratio, seed=123):
-    """Deterministic train / val / test index split."""
-    rng = np.random.default_rng(seed)
-    indices = list(range(n))
-    rng.shuffle(indices)
-
-    n_val = int(n * val_ratio)
-    n_test = int(n * test_ratio)
-    # keep at least one sample in val / test when the dataset is tiny
-    if val_ratio > 0 and n_val == 0 and n >= 3:
-        n_val = 1
-    if test_ratio > 0 and n_test == 0 and n >= 3:
-        n_test = 1
-    n_train = n - n_val - n_test
-
-    train_idx = indices[:n_train]
-    val_idx = indices[n_train : n_train + n_val]
-    test_idx = indices[n_train + n_val :]
-    return train_idx, val_idx, test_idx
-
-
-def build_datasets(data_dir, img_size, val_ratio, test_ratio, seed=123, download=True):
-    """
-    Build the train / val / test map-style datasets from a data directory.
-    If the directory has no image/mask pairs and ``download`` is true, Kvasir-SEG is
-    downloaded and extracted into it first.
-    """
-    ensure_dataset(data_dir, download)
-    image_paths, mask_paths = find_image_mask_pairs(data_dir)
-
-    train_idx, val_idx, test_idx = split_indices(
-        len(image_paths), val_ratio, test_ratio, seed
-    )
-
-    def make(idx, augment):
-        return MedicalSegmentationDataset(
-            [image_paths[i] for i in idx],
-            [mask_paths[i] for i in idx],
-            img_size=img_size,
-            augment=augment,
-        )
-
-    return make(train_idx, True), make(val_idx, False), make(test_idx, False)
-
-
-if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser(
-        description="Download Kvasir-SEG (Kaggle) into a folder"
-    )
-    parser.add_argument("--dir", default="data/kvasir-seg")
-    args = parser.parse_args()
-    ensure_dataset(args.dir, download=True)
-    pairs = find_image_mask_pairs(args.dir)[0]
-    print(f"{len(pairs)} image/mask pairs ready in {args.dir}")
+            f"Could not download {canonical} ({e}).\n"
+            + cfg["manual_hint"].format(data_dir=

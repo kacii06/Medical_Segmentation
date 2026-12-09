@@ -1,6 +1,7 @@
 import argparse
 import collections
 import random
+import sys
 
 import numpy as np
 import torch
@@ -95,7 +96,17 @@ def build_scheduler(optimizer, config, steps_per_epoch=None, cli_lr_overridden=F
     )
 
 
-def main(config, cli_lr_overridden=False):
+def _has_cli_flag(argv, *flags) -> bool:
+    flag_set = set(flags)
+    return any(arg.split("=", 1)[0] in flag_set for arg in argv)
+
+
+def main(
+    config,
+    cli_lr_overridden=False,
+    cli_dataset_overridden=False,
+    cli_data_dir_overridden=False,
+):
     logger = config.get_logger("train")
     if config["use_wandb"] and wandb is None:
         raise RuntimeError(
@@ -112,16 +123,32 @@ def main(config, cli_lr_overridden=False):
                     config.config[section][param] = value
             else:
                 config.config[key] = value
-        # Persist sweep-modified config so checkpoints stay reproducible
-        write_json(config.config, config.save_dir / "config.json")
+        if (
+            "data_loader.dataset" in wandb.config
+            and "data_loader.data_dir" not in wandb.config
+        ):
+            config.config["data_loader"]["data_dir"] = None
 
-    logger.info(f"configuration: {config.config}")
+    dl_cfg = dict(config["data_loader"])
+    # If --dataset was passed via CLI without --data_dir, ignore the hardcoded
+    # data_dir in config.json so MedicalDataLoader uses the new dataset's default folder.
+    if cli_dataset_overridden and not cli_data_dir_overridden:
+        dl_cfg["data_dir"] = None
 
     # regular (map-style) dataset -> the loader can shuffle on its own
-    data_loader = MedicalDataLoader(seed=SEED, **config["data_loader"])
+    data_loader = MedicalDataLoader(seed=SEED, **dl_cfg)
     valid_data_loader = data_loader.split_validation()
     test_data_loader = data_loader.split_test()
+
+    # Sync resolved dataset & data_dir back into config and persist for reproducibility
+    config.config["data_loader"]["dataset"] = data_loader.dataset_name
+    config.config["data_loader"]["data_dir"] = data_loader.data_dir
+    write_json(config.config, config.save_dir / "config.json")
+
+    logger.info(f"configuration: {config.config}")
     logger.info(
+        f"dataset={data_loader.dataset_name} "
+        f"data_dir={data_loader.data_dir} "
         f"train={len(data_loader.dataset)} "
         f"val={len(valid_data_loader.dataset) if valid_data_loader else 0} "
         f"test={len(test_data_loader.dataset) if test_data_loader else 0}"
@@ -141,7 +168,6 @@ def main(config, cli_lr_overridden=False):
     logger.info("Optimizer parameter groups:")
     for i, group in enumerate(optimizer.param_groups):
         num_params = sum(p.numel() for p in group["params"])
-
         logger.info(
             f"Group {i}: "
             f"lr={group['lr']:.8g}, "
@@ -171,23 +197,18 @@ def main(config, cli_lr_overridden=False):
 
     if test_data_loader is not None:
         best_ckpt = config.save_dir / "model_best.pth"
-
         if best_ckpt.exists():
             checkpoint = torch.load(
                 best_ckpt,
                 map_location=device,
                 weights_only=False,
             )
-
             trainer._unwrapped_model().load_state_dict(checkpoint["state_dict"])
-
             logger.info(f"Loaded best checkpoint from {best_ckpt}")
 
         model.eval()
-
         total_loss = 0.0
         total_samples = 0
-
         total_metrics = {m.__name__: 0.0 for m in metrics}
 
         with torch.no_grad():
@@ -199,7 +220,6 @@ def main(config, cli_lr_overridden=False):
                 loss = criterion(output.float(), target)
 
                 batch_size = data.size(0)
-
                 total_loss += loss.item() * batch_size
                 total_samples += batch_size
 
@@ -209,14 +229,11 @@ def main(config, cli_lr_overridden=False):
                     )
 
         total_samples = max(total_samples, 1)
-
         test_log = {"test_loss": total_loss / total_samples}
-
         for name, value in total_metrics.items():
             test_log[f"test_{name}"] = value / total_samples
 
         logger.info(f"Test evaluation results: {test_log}")
-
         if wandb is not None and wandb.run is not None:
             wandb.log(test_log)
 
@@ -259,9 +276,18 @@ if __name__ == "__main__":
         CustomArgs(["--model", "--model_type"], type=str, target="arch;model_type"),
         CustomArgs(["--backbone"], type=str, target="arch;backbone"),
         CustomArgs(["--segformer_name"], type=str, target="arch;segformer_name"),
+        CustomArgs(["--dataset"], type=str, target="data_loader;dataset"),
         CustomArgs(["--data_dir"], type=str, target="data_loader;data_dir"),
     ]
-    parsed, _ = args.parse_known_args()
-    cli_lr_overridden = getattr(parsed, "lr", None) is not None
+
+    cli_lr_overridden = _has_cli_flag(sys.argv[1:], "--lr", "--learning_rate")
+    cli_dataset_overridden = _has_cli_flag(sys.argv[1:], "--dataset")
+    cli_data_dir_overridden = _has_cli_flag(sys.argv[1:], "--data_dir")
+
     config = ConfigParser.from_args(args, options)
-    main(config, cli_lr_overridden=cli_lr_overridden)
+    main(
+        config,
+        cli_lr_overridden=cli_lr_overridden,
+        cli_dataset_overridden=cli_dataset_overridden,
+        cli_data_dir_overridden=cli_data_dir_overridden,
+    )

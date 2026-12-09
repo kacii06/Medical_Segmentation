@@ -1,19 +1,20 @@
 """Zero-shot evaluation of the Segment Anything Model (SAM) on the project's test split.
 
-SAM is promptable and not trained on this dataset, so every image gets a prompt derived from
+SAM is promptable and not trained on this dataset, so every image gets prompts derived from
 its ground-truth mask (standard protocol for zero-shot medical evaluation, e.g. MedSAM):
 
-    box    the tight bounding box of the lesion
-    point  one foreground click: the mask pixel closest to the lesion centroid
-    masks: A rough or low-resolution existing segmentation mask used to refine or guide the output.
+    box        the tight bounding box of the lesion
+    point      one foreground click: the mask pixel closest to the lesion centroid
+    box+point  combined tight bounding box + foreground centroid click
+    mask       a rough/low-resolution (32x32) segmentation mask logit used to guide the output
 
 The split (same seed / ratios as main.py) and resolution (``data_loader.img_size``) match the
 supervised models, so the Dice / IoU numbers are directly comparable with ``test.py``.
-Note that box / point prompts use ground-truth information, which the supervised U-Net and
-SegFormer do not receive; report SAM with that caveat.
+Note that prompts use ground-truth information, which the supervised U-Net and SegFormer do
+not receive; report SAM with that caveat.
 
     python sam_eval.py --data_dir data/kvasir-seg
-    python sam_eval.py --model_name facebook/sam-vit-large --prompt box --num_vis 4
+    python sam_eval.py --model_name facebook/sam-vit-large --num_vis 4
 """
 
 import argparse
@@ -23,6 +24,9 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
+
+ALL_PROMPTS = ["box", "point", "box+point", "mask"]
 
 
 # --------------------------------------------------------------------------- #
@@ -53,6 +57,18 @@ def mask_to_point(mask):
     return [float(xs[i]), float(ys[i])]
 
 
+def mask_to_coarse_logits(mask, coarse_size=32, sam_mask_size=256, logit_scale=10.0):
+    """Simulate a rough low-res mask prompt (shape [1, 1, 256, 256] float32 logits)."""
+    pil_mask = Image.fromarray((mask.astype(np.uint8) * 255))
+    low_res = pil_mask.resize((coarse_size, coarse_size), Image.Resampling.BILINEAR)
+    upsampled = low_res.resize(
+        (sam_mask_size, sam_mask_size), Image.Resampling.BILINEAR
+    )
+    prob = np.array(upsampled, dtype=np.float32) / 255.0
+    logits = (prob - 0.5) * 2.0 * logit_scale
+    return logits[None, None, :, :]  # [1, 1, 256, 256]
+
+
 def dice_iou(pred, gt, smooth=1e-6):
     """Dice and IoU of two boolean masks (same formula as model.dice_coeff / iou_score)."""
     pred, gt = pred.astype(np.float64), gt.astype(np.float64)
@@ -65,26 +81,55 @@ def dice_iou(pred, gt, smooth=1e-6):
 # --------------------------------------------------------------------------- #
 # SAM inference
 # --------------------------------------------------------------------------- #
-def predict(model, processor, image, mask, prompt, device):
-    """Run SAM on one image with a box or point prompt built from ``mask``; return a bool mask."""
+def build_prompt_kwargs(mask, prompt):
+    """Construct processor keyword arguments for the requested prompt mode."""
+    if prompt == "box":
+        return {"input_boxes": [[mask_to_box(mask)]]}
+    if prompt == "point":
+        return {"input_points": [[mask_to_point(mask)]], "input_labels": [[1]]}
+    if prompt == "box+point":
+        return {
+            "input_boxes": [[mask_to_box(mask)]],
+            "input_points": [[mask_to_point(mask)]],
+            "input_labels": [[1]],
+        }
+    if prompt == "mask":
+        return {"input_masks": mask_to_coarse_logits(mask)}
+    raise ValueError(f"Unknown prompt '{prompt}' (choose from {ALL_PROMPTS})")
+
+
+def predict_with_embeddings(
+    model, processor, image_embeddings, base_inputs, mask, prompt, device
+):
+    """Decode a mask using precomputed image embeddings and a prompt derived from ``mask``."""
     import torch
 
-    if prompt == "box":
-        prompt_kwargs = {"input_boxes": [[mask_to_box(mask)]]}
-    elif prompt == "point":
-        prompt_kwargs = {"input_points": [[mask_to_point(mask)]], "input_labels": [[1]]}
-    else:
-        raise ValueError(f"Unknown prompt '{prompt}' (use 'box' or 'point')")
+    prompt_kwargs = build_prompt_kwargs(mask, prompt)
+    # Process dummy image only to transform prompt coordinates/masks into SAM's input space
+    dummy_img = Image.new(
+        "RGB",
+        (
+            base_inputs["original_sizes"][0][1].item(),
+            base_inputs["original_sizes"][0][0].item(),
+        ),
+    )
+    prompt_inputs = processor(
+        images=dummy_img, return_tensors="pt", **prompt_kwargs
+    ).to(device)
+    prompt_inputs.pop("pixel_values", None)
 
-    inputs = processor(images=image, return_tensors="pt", **prompt_kwargs).to(device)
     with torch.no_grad():
-        outputs = model(**inputs, multimask_output=False)
+        outputs = model(
+            image_embeddings=image_embeddings,
+            multimask_output=False,
+            **prompt_inputs,
+        )
     masks = processor.image_processor.post_process_masks(
         outputs.pred_masks.cpu(),
-        inputs["original_sizes"].cpu(),
-        inputs["reshaped_input_sizes"].cpu(),
+        base_inputs["original_sizes"].cpu(),
+        base_inputs["reshaped_input_sizes"].cpu(),
     )
-    return masks[0][0, 0].numpy().astype(bool)  # [H, W] at the input image size
+    return masks[0][0, 0].numpy().astype(bool)
 
 
 def evaluate(model, processor, pairs, prompts, device, img_size, num_vis=0):
@@ -95,19 +140,33 @@ def evaluate(model, processor, pairs, prompts, device, img_size, num_vis=0):
 
     for idx, (image_path, mask_path) in enumerate(pairs):
         image, gt = load_pair(image_path, mask_path, img_size)
-        if not gt.any():  # no lesion -> no box / point to prompt with
+        if not gt.any():
             n_skipped += 1
             continue
+
+        # Compute image embedding once per image and share across all prompts
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+        enc_start = time.time()
+        base_inputs = processor(images=image, return_tensors="pt").to(device)
+        with torch.no_grad():
+            image_embeddings = model.get_image_embeddings(base_inputs["pixel_values"])
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+        enc_time = time.time() - enc_start
 
         preds = {}
         for prompt in prompts:
             if device.type == "cuda":
                 torch.cuda.synchronize()
-            start = time.time()
-            pred = predict(model, processor, image, gt, prompt, device)
+            dec_start = time.time()
+            pred = predict_with_embeddings(
+                model, processor, image_embeddings, base_inputs, gt, prompt, device
+            )
             if device.type == "cuda":
                 torch.cuda.synchronize()
-            scores[prompt]["seconds"] += time.time() - start
+            # Include shared encoder time + prompt-specific decoder time for fair latency
+            scores[prompt]["seconds"] += enc_time + (time.time() - dec_start)
 
             dice, iou = dice_iou(pred, gt)
             scores[prompt]["dice"].append(dice)
@@ -127,7 +186,6 @@ def evaluate(model, processor, pairs, prompts, device, img_size, num_vis=0):
             "dice_std": float(np.std(s["dice"])) if n else float("nan"),
             "iou": float(np.mean(s["iou"])) if n else float("nan"),
             "iou_std": float(np.std(s["iou"])) if n else float("nan"),
-            # includes SAM preprocessing (resize / normalise), not just the network forward
             "latency_ms": s["seconds"] / max(n, 1) * 1000.0,
             "fps": n / max(s["seconds"], 1e-9),
         }
@@ -138,28 +196,62 @@ def save_visualization(vis, prompts, out_path):
     import matplotlib
 
     matplotlib.use("Agg")
+    import matplotlib.patches as patches
     import matplotlib.pyplot as plt
 
     n = len(vis)
-    fig, axes = plt.subplots(
-        n, 2 + len(prompts), figsize=(3.5 * (2 + len(prompts)), 3.5 * n), squeeze=False
-    )
+    cols = 2 + len(prompts)
+    fig, axes = plt.subplots(n, cols, figsize=(3.4 * cols, 3.4 * n), squeeze=False)
+
     for i, (image, gt, preds) in enumerate(vis):
+        box = mask_to_box(gt)
+        pt = mask_to_point(gt)
+
         axes[i, 0].imshow(image)
-        axes[i, 0].set_title(f"Sample #{i + 1}")
+        axes[i, 0].set_title(f"Sample #{i + 1}", fontsize=10, fontweight="bold")
+
         axes[i, 1].imshow(gt, cmap="gray")
-        axes[i, 1].set_title("Ground truth")
+        axes[i, 1].set_title("Ground Truth", fontsize=10, fontweight="bold")
+
         for j, prompt in enumerate(prompts):
+            ax = axes[i, 2 + j]
             pred, dice = preds[prompt]
-            axes[i, 2 + j].imshow(pred, cmap="gray")
-            axes[i, 2 + j].set_title(
-                f"SAM ({prompt}) Dice {dice * 100:.1f}%", fontsize=9
-            )
+            ax.imshow(image)
+            # Overlay predicted mask in cyan
+            overlay = np.zeros((*pred.shape, 4), dtype=np.float32)
+            overlay[pred] = [0.0, 0.85, 1.0, 0.45]
+            ax.imshow(overlay)
+
+            # Draw prompt cues on the panel
+            if "box" in prompt:
+                rect = patches.Rectangle(
+                    (box[0], box[1]),
+                    box[2] - box[0],
+                    box[3] - box[1],
+                    linewidth=1.8,
+                    edgecolor="#00FF66",
+                    facecolor="none",
+                )
+                ax.add_patch(rect)
+            if "point" in prompt:
+                ax.scatter(
+                    [pt[0]],
+                    [pt[1]],
+                    c="#FF2A2A",
+                    s=70,
+                    marker="*",
+                    edgecolors="white",
+                    linewidths=0.8,
+                )
+
+            ax.set_title(f"SAM [{prompt}]\nDice: {dice * 100:.1f}%", fontsize=9.5)
+
         for ax in axes[i]:
             ax.axis("off")
+
     plt.tight_layout()
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(out_path, dpi=200)
+    plt.savefig(out_path, dpi=200, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -168,7 +260,7 @@ def save_visualization(vis, prompts, out_path):
 # --------------------------------------------------------------------------- #
 def main():
     parser = argparse.ArgumentParser(
-        description="Zero-shot SAM evaluation (Dice / IoU)"
+        description="Zero-shot SAM evaluation across all prompt modes (Dice / IoU)"
     )
     parser.add_argument(
         "-c",
@@ -186,7 +278,11 @@ def main():
         help="Hugging Face SAM checkpoint: facebook/sam-vit-base | -large | -huge",
     )
     parser.add_argument(
-        "--prompt", nargs="+", default=["box", "point"], choices=["box", "point"]
+        "--prompt",
+        nargs="+",
+        default=ALL_PROMPTS,
+        choices=ALL_PROMPTS,
+        help="prompt modes to evaluate and visualize together (defaults to all)",
     )
     parser.add_argument(
         "--max_images",
@@ -223,7 +319,7 @@ def main():
     image_paths, mask_paths = find_image_mask_pairs(data_dir)
     if not image_paths:
         raise SystemExit(f"No image/mask pairs found in '{data_dir}'.")
-    # identical split to main.py / test.py (seed 123)
+
     _, val_idx, test_idx = split_indices(
         len(image_paths), cfg["validation_split"], cfg["test_split"], seed=123
     )
