@@ -1,6 +1,6 @@
 # Medical Image Segmentation
 
-Dự án **Đề tài 02 — Nhóm 02 (Bài tập lớn môn Học sâu, UET-VNU)**: so sánh các kiến trúc học sâu, hàm mất mát và đánh giá phân đoạn có gợi ý (SAM) trên ảnh y tế (**Kvasir-SEG** và **ISIC 2018**).
+Dự án **Đề tài 02 — Nhóm 12 (Bài tập lớn môn Học sâu, UET-VNU)**: so sánh các kiến trúc học sâu, hàm mất mát và đánh giá phân đoạn có gợi ý (SAM) trên ảnh y tế (**Kvasir-SEG** và **ISIC 2018**).
 
 ## 1. Phạm vi triển khai
 
@@ -8,9 +8,9 @@ Dự án **Đề tài 02 — Nhóm 02 (Bài tập lớn môn Học sâu, UET-VNU
   - **U-Net Scratch** (`model_type: "scratch"`): tự cài đặt bằng PyTorch theo Ronneberger et al. (2015).
   - **U-Net Pretrained** (`model_type: "pretrained"`, mặc định `resnet34`): dùng encoder ResNet tiền huấn luyện ImageNet (qua `segmentation-models-pytorch` nếu có, fallback `torchvision`).
   - **SegFormer MiT-B0** (`model_type: "segformer"`, `nvidia/mit-b0`): dùng mô hình và trọng số thư viện Hugging Face Transformers.
-- **Các hàm mất mát** (`model/loss.py`): `bce_dice`, `dice`, `focal` (`alpha=0.25, gamma=2.0`), `tversky` (`alpha=0.7, beta=0.3`).
+- **Các hàm mất mát** (`model/loss.py`): `bce_dice`, `dice`, `focal` (`alpha=0.25, gamma=2.0`), `tversky` (`alpha=0.7` cho FP, `beta=0.3` cho FN).
 - **Đánh giá độ hiệu quả dữ liệu (Data Efficiency — Kvasir-SEG):** tập con lồng nhau `33% / 66% / 100%` (`264 / 528 / 800` ảnh train, cố định `100` validation và `100` test, `seed=123`, `subset_seed=20261214`).
-- **Đánh giá SAM không tinh chỉnh** (`sam_eval.py`): `facebook/sam-vit-base` với các chế độ prompt `point`, `box`, `box_point`, `mask`.
+- **Đánh giá SAM không tinh chỉnh** (`sam_eval.py`): `facebook/sam-vit-base` với các chế độ prompt `point`, `box`, `box_point`, `mask`. Báo cáo chỉ đánh giá ba chế độ đầu với gợi ý sinh từ mặt nạ gán nhãn, nên kết quả SAM được trình bày riêng.
 - **Giao diện demo** (`app.py`): ứng dụng Streamlit so sánh trực quan mặt nạ dự đoán của 3 mô hình.
 
 ## 2. Cấu trúc thư mục
