@@ -22,6 +22,8 @@ class MedicalDataLoader(DataLoader):
         collate_fn=None,
         download=True,
         dataset="kvasir",
+        split_manifest=None,
+        train_fraction=1.0,
     ):
         self.dataset_name = normalize_dataset_name(dataset)
         self.data_dir = resolve_data_dir(data_dir, self.dataset_name)
@@ -37,6 +39,8 @@ class MedicalDataLoader(DataLoader):
             seed=seed,
             download=download,
             dataset=self.dataset_name,
+            split_manifest=split_manifest,
+            train_fraction=train_fraction,
         )
         self.n_samples = len(train_ds)
         self.img_size = img_size

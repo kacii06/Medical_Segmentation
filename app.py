@@ -17,7 +17,7 @@ st.set_page_config(
     layout="wide",
 )
 
-MODELS_ROOT = Path("./saved/models/medseg")
+MODELS_ROOT = Path("./checkpoint")
 
 
 def format_model_label(arch_cfg: dict, fallback: str = "Model") -> str:
@@ -38,7 +38,7 @@ def format_model_label(arch_cfg: dict, fallback: str = "Model") -> str:
 
 def scan_medseg_runs(root: Path = MODELS_ROOT):
     """
-    Scan ./saved/models/medseg for subdirectories containing both
+    Scan ./checkpoint for subdirectories containing both
     ``model_best.pth`` and ``config.json``.
     """
     if not root.exists() or not root.is_dir():
@@ -210,7 +210,7 @@ def render_comparison_grid(samples, model_names, results_per_model, has_gt: bool
 
 
 # ======================== SIDEBAR: AUTO-SCAN & SELECT 3 MODELS ========================
-st.sidebar.header("1. Chọn 3 Model từ ./saved/models/medseg")
+st.sidebar.header("1. Chọn 3 Model từ ./checkpoint")
 if st.sidebar.button("Làm mới danh sách thư mục"):
     st.cache_resource.clear()
 

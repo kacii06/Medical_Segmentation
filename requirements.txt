@@ -16,11 +16,17 @@ seaborn>=0.12.0
 tqdm>=4.65.0
 tabulate>=0.9.0
 
-# Pretrained Segmentation Models (tùy chọn mở rộng)
-segmentation-models-pytorch>=0.3.3
+# Pretrained Segmentation Models (exact versions used for data-efficiency runs)
+segmentation-models-pytorch==0.6.0
+timm==1.0.32
 
-# SegFormer
-transformers>=4.40.0
+# SegFormer & SAM
+transformers==5.25.0
+huggingface-hub==2.7.0
+tokenizers==0.23.3
 safetensors>=0.4.3
 accelerate>=0.30.0
+
+# Experiment tracking (optional)
+wandb==0.31.3
 

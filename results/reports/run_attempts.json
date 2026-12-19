@@ -1,0 +1,29 @@
+[
+  {
+    "experiment_id": "DE01",
+    "run_id": "DE01",
+    "status": "aborted_before_training",
+    "completed_optimizer_steps": 0,
+    "note": "W&B API access was blocked by the sandbox; no training began."
+  },
+  {
+    "experiment_id": "DE01",
+    "run_id": "DE01-attempt2",
+    "status": "stopped_during_epoch_1",
+    "completed_optimizer_steps": 1,
+    "note": "Stopped after the first batch to measure local GPU speed; excluded from results."
+  },
+  {
+    "experiment_id": "DE01",
+    "run_id": "DE01-attempt3",
+    "status": "stopped_during_epoch_1",
+    "completed_optimizer_steps": 13,
+    "note": "Stopped at the user's request before completing epoch 1; excluded from results."
+  },
+  {
+    "experiment_id": "DE05",
+    "run_id": "DE05",
+    "status": "incomplete_output_preserved",
+    "note": "A new attempt ID is used so the previous output is retained."
+  }
+]

@@ -71,6 +71,12 @@ class Trainer(BaseTrainer):
 
         if self.use_wandb:
             wandb_kwargs = {"project": config["name"], "config": config.config}
+            if config.config.get("wandb_entity"):
+                wandb_kwargs["entity"] = config.config["wandb_entity"]
+            if config.config.get("wandb_run_name"):
+                wandb_kwargs["name"] = config.config["wandb_run_name"]
+            if config.config.get("wandb_group"):
+                wandb_kwargs["group"] = config.config["wandb_group"]
             if self.resume_ckpt is not None and wandb_id:
                 wandb_kwargs["id"] = wandb_id
                 wandb_kwargs["resume"] = "allow"

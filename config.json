@@ -1,6 +1,6 @@
 {
     "sweep": false,
-    "name": "medseg",
+    "name": "medseg-vuhaianh-20261214",
     "n_gpu": 1,
     "use_wandb": true,
     "loss": "bce_dice",
@@ -36,7 +36,7 @@
         "final_div_factor": 100.0
     },
     "trainer": {
-        "compile": true,
+        "compile": false,
         "amp": false,
         "warmup_epochs": 4,
         "epochs": 50,
@@ -45,6 +45,6 @@
         "verbosity": 2,
         "monitor": "max val_dice_coeff",
         "early_stop": 20,
-        "tensorboard": true
+        "tensorboard": false
     }
 }

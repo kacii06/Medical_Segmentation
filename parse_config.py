@@ -27,6 +27,8 @@ class ConfigParser:
         save_dir = Path(self.config["trainer"]["save_dir"])
 
         exper_name = self.config["name"]
+        if run_id is None:
+            run_id = self.config.get("run_id")
         if run_id is None:  # prefix with model_type + timestamp as default run-id
             model_tag = self.config.get("arch", {}).get("model_type", "run")
             run_id = f"{model_tag}_{datetime.now().strftime(r'%m%d_%H%M%S')}"
@@ -81,7 +83,7 @@ class ConfigParser:
         modification = {
             opt.target: getattr(args, _get_opt_name(opt.flags)) for opt in options
         }
-        return cls(config, resume, modification)
+        return cls(config, resume, modification, run_id=config.get("run_id"))
 
     def __getitem__(self, name):
         """Access items like ordinary dict."""

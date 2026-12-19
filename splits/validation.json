@@ -1,0 +1,502 @@
+[
+  {
+    "sample_id": "cju2ij9uiic2l09933ljiv6gm",
+    "image": "images/cju2ij9uiic2l09933ljiv6gm.jpg",
+    "mask": "masks/cju2ij9uiic2l09933ljiv6gm.jpg"
+  },
+  {
+    "sample_id": "cju1cfhyg48bb0799cl5pr2jh",
+    "image": "images/cju1cfhyg48bb0799cl5pr2jh.jpg",
+    "mask": "masks/cju1cfhyg48bb0799cl5pr2jh.jpg"
+  },
+  {
+    "sample_id": "cju88trl3ogi208716qvti51b",
+    "image": "images/cju88trl3ogi208716qvti51b.jpg",
+    "mask": "masks/cju88trl3ogi208716qvti51b.jpg"
+  },
+  {
+    "sample_id": "cju3yht87j83m08507yk1u1fg",
+    "image": "images/cju3yht87j83m08507yk1u1fg.jpg",
+    "mask": "masks/cju3yht87j83m08507yk1u1fg.jpg"
+  },
+  {
+    "sample_id": "cju85rkbnlo1c08503uxcpax1",
+    "image": "images/cju85rkbnlo1c08503uxcpax1.jpg",
+    "mask": "masks/cju85rkbnlo1c08503uxcpax1.jpg"
+  },
+  {
+    "sample_id": "cju8djdqztu6408506pzhlo18",
+    "image": "images/cju8djdqztu6408506pzhlo18.jpg",
+    "mask": "masks/cju8djdqztu6408506pzhlo18.jpg"
+  },
+  {
+    "sample_id": "cju8ando2qqdo0818ck7i1be1",
+    "image": "images/cju8ando2qqdo0818ck7i1be1.jpg",
+    "mask": "masks/cju8ando2qqdo0818ck7i1be1.jpg"
+  },
+  {
+    "sample_id": "cju8aqq8uqmoq0987hphto9gg",
+    "image": "images/cju8aqq8uqmoq0987hphto9gg.jpg",
+    "mask": "masks/cju8aqq8uqmoq0987hphto9gg.jpg"
+  },
+  {
+    "sample_id": "cju858eswlepn0871pzvdrhj1",
+    "image": "images/cju858eswlepn0871pzvdrhj1.jpg",
+    "mask": "masks/cju858eswlepn0871pzvdrhj1.jpg"
+  },
+  {
+    "sample_id": "cju3u39fog1bo0871lxjrabks",
+    "image": "images/cju3u39fog1bo0871lxjrabks.jpg",
+    "mask": "masks/cju3u39fog1bo0871lxjrabks.jpg"
+  },
+  {
+    "sample_id": "cju43gfosm63n08714rpih8pe",
+    "image": "images/cju43gfosm63n08714rpih8pe.jpg",
+    "mask": "masks/cju43gfosm63n08714rpih8pe.jpg"
+  },
+  {
+    "sample_id": "cju7aez2x1jtj0871ztezs3oi",
+    "image": "images/cju7aez2x1jtj0871ztezs3oi.jpg",
+    "mask": "masks/cju7aez2x1jtj0871ztezs3oi.jpg"
+  },
+  {
+    "sample_id": "cju7aqkue1i2k09879uzcpt8r",
+    "image": "images/cju7aqkue1i2k09879uzcpt8r.jpg",
+    "mask": "masks/cju7aqkue1i2k09879uzcpt8r.jpg"
+  },
+  {
+    "sample_id": "cju3xga12iixg0817dijbvjxw",
+    "image": "images/cju3xga12iixg0817dijbvjxw.jpg",
+    "mask": "masks/cju3xga12iixg0817dijbvjxw.jpg"
+  },
+  {
+    "sample_id": "cju5ygh1zmmdi0755uod5e17i",
+    "image": "images/cju5ygh1zmmdi0755uod5e17i.jpg",
+    "mask": "masks/cju5ygh1zmmdi0755uod5e17i.jpg"
+  },
+  {
+    "sample_id": "cju18ibp219ub08783i6o98g7",
+    "image": "images/cju18ibp219ub08783i6o98g7.jpg",
+    "mask": "masks/cju18ibp219ub08783i6o98g7.jpg"
+  },
+  {
+    "sample_id": "cju7frtqu2xa20818wq8r9fzf",
+    "image": "images/cju7frtqu2xa20818wq8r9fzf.jpg",
+    "mask": "masks/cju7frtqu2xa20818wq8r9fzf.jpg"
+  },
+  {
+    "sample_id": "cju7ajnbo1gvm098749rdouk0",
+    "image": "images/cju7ajnbo1gvm098749rdouk0.jpg",
+    "mask": "masks/cju7ajnbo1gvm098749rdouk0.jpg"
+  },
+  {
+    "sample_id": "cju2np2k9zi3v079992ypxqkn",
+    "image": "images/cju2np2k9zi3v079992ypxqkn.jpg",
+    "mask": "masks/cju2np2k9zi3v079992ypxqkn.jpg"
+  },
+  {
+    "sample_id": "cju14pxbaoksp0835qzorx6g6",
+    "image": "images/cju14pxbaoksp0835qzorx6g6.jpg",
+    "mask": "masks/cju14pxbaoksp0835qzorx6g6.jpg"
+  },
+  {
+    "sample_id": "cju1d50a94qf50855wsowacrc",
+    "image": "images/cju1d50a94qf50855wsowacrc.jpg",
+    "mask": "masks/cju1d50a94qf50855wsowacrc.jpg"
+  },
+  {
+    "sample_id": "cju5bdwa3aatx0818b79i18zf",
+    "image": "images/cju5bdwa3aatx0818b79i18zf.jpg",
+    "mask": "masks/cju5bdwa3aatx0818b79i18zf.jpg"
+  },
+  {
+    "sample_id": "cju2t3ibkuecr0835o7si16zv",
+    "image": "images/cju2t3ibkuecr0835o7si16zv.jpg",
+    "mask": "masks/cju2t3ibkuecr0835o7si16zv.jpg"
+  },
+  {
+    "sample_id": "cju8axq24r4an0755yhv9d4ly",
+    "image": "images/cju8axq24r4an0755yhv9d4ly.jpg",
+    "mask": "masks/cju8axq24r4an0755yhv9d4ly.jpg"
+  },
+  {
+    "sample_id": "cju5yclrymlgj0818k426ud6z",
+    "image": "images/cju5yclrymlgj0818k426ud6z.jpg",
+    "mask": "masks/cju5yclrymlgj0818k426ud6z.jpg"
+  },
+  {
+    "sample_id": "cju2ysg748ru80878sp6j0gm0",
+    "image": "images/cju2ysg748ru80878sp6j0gm0.jpg",
+    "mask": "masks/cju2ysg748ru80878sp6j0gm0.jpg"
+  },
+  {
+    "sample_id": "cju5vgawslbe30987ndeepc1b",
+    "image": "images/cju5vgawslbe30987ndeepc1b.jpg",
+    "mask": "masks/cju5vgawslbe30987ndeepc1b.jpg"
+  },
+  {
+    "sample_id": "cju1dg44i4z3w0801nyz4p6zf",
+    "image": "images/cju1dg44i4z3w0801nyz4p6zf.jpg",
+    "mask": "masks/cju1dg44i4z3w0801nyz4p6zf.jpg"
+  },
+  {
+    "sample_id": "cju8c6hnxsdvr0801wn0vrsa6",
+    "image": "images/cju8c6hnxsdvr0801wn0vrsa6.jpg",
+    "mask": "masks/cju8c6hnxsdvr0801wn0vrsa6.jpg"
+  },
+  {
+    "sample_id": "cju84jdl9kv0i0871eog9b3i9",
+    "image": "images/cju84jdl9kv0i0871eog9b3i9.jpg",
+    "mask": "masks/cju84jdl9kv0i0871eog9b3i9.jpg"
+  },
+  {
+    "sample_id": "cjyzufihqquiw0a46jatrbwln",
+    "image": "images/cjyzufihqquiw0a46jatrbwln.jpg",
+    "mask": "masks/cjyzufihqquiw0a46jatrbwln.jpg"
+  },
+  {
+    "sample_id": "cju2ulk385h170799rlklxob0",
+    "image": "images/cju2ulk385h170799rlklxob0.jpg",
+    "mask": "masks/cju2ulk385h170799rlklxob0.jpg"
+  },
+  {
+    "sample_id": "cju885ikhnmkn09878s2lqtuh",
+    "image": "images/cju885ikhnmkn09878s2lqtuh.jpg",
+    "mask": "masks/cju885ikhnmkn09878s2lqtuh.jpg"
+  },
+  {
+    "sample_id": "cju1c3218411b08014g9f6gig",
+    "image": "images/cju1c3218411b08014g9f6gig.jpg",
+    "mask": "masks/cju1c3218411b08014g9f6gig.jpg"
+  },
+  {
+    "sample_id": "cju1cyjb5qtie0993njqne9m3",
+    "image": "images/cju1cyjb5qtie0993njqne9m3.jpg",
+    "mask": "masks/cju1cyjb5qtie0993njqne9m3.jpg"
+  },
+  {
+    "sample_id": "cju2y26c588bo07993ksd8eoz",
+    "image": "images/cju2y26c588bo07993ksd8eoz.jpg",
+    "mask": "masks/cju2y26c588bo07993ksd8eoz.jpg"
+  },
+  {
+    "sample_id": "cju41r6v2lcww0871ps8k8pf5",
+    "image": "images/cju41r6v2lcww0871ps8k8pf5.jpg",
+    "mask": "masks/cju41r6v2lcww0871ps8k8pf5.jpg"
+  },
+  {
+    "sample_id": "cju34i3qvcyog0855qiejxx5w",
+    "image": "images/cju34i3qvcyog0855qiejxx5w.jpg",
+    "mask": "masks/cju34i3qvcyog0855qiejxx5w.jpg"
+  },
+  {
+    "sample_id": "cju2hewssldzx0835ep795xu0",
+    "image": "images/cju2hewssldzx0835ep795xu0.jpg",
+    "mask": "masks/cju2hewssldzx0835ep795xu0.jpg"
+  },
+  {
+    "sample_id": "cju323ypb1fbb0988gx5rzudb",
+    "image": "images/cju323ypb1fbb0988gx5rzudb.jpg",
+    "mask": "masks/cju323ypb1fbb0988gx5rzudb.jpg"
+  },
+  {
+    "sample_id": "cju7d2q1k27nf08715zshsckt",
+    "image": "images/cju7d2q1k27nf08715zshsckt.jpg",
+    "mask": "masks/cju7d2q1k27nf08715zshsckt.jpg"
+  },
+  {
+    "sample_id": "cju7eotqi2qea0871y8yc7tqh",
+    "image": "images/cju7eotqi2qea0871y8yc7tqh.jpg",
+    "mask": "masks/cju7eotqi2qea0871y8yc7tqh.jpg"
+  },
+  {
+    "sample_id": "cju7et17a2vjk0755e743npl1",
+    "image": "images/cju7et17a2vjk0755e743npl1.jpg",
+    "mask": "masks/cju7et17a2vjk0755e743npl1.jpg"
+  },
+  {
+    "sample_id": "cju7cufm7298k0755j09uf3of",
+    "image": "images/cju7cufm7298k0755j09uf3of.jpg",
+    "mask": "masks/cju7cufm7298k0755j09uf3of.jpg"
+  },
+  {
+    "sample_id": "cju7ae7bq1f820987toc8si1d",
+    "image": "images/cju7ae7bq1f820987toc8si1d.jpg",
+    "mask": "masks/cju7ae7bq1f820987toc8si1d.jpg"
+  },
+  {
+    "sample_id": "cju83ipu3jwpx0801z5pvguf8",
+    "image": "images/cju83ipu3jwpx0801z5pvguf8.jpg",
+    "mask": "masks/cju83ipu3jwpx0801z5pvguf8.jpg"
+  },
+  {
+    "sample_id": "cju7f6cqy2ur20818t1saazbm",
+    "image": "images/cju7f6cqy2ur20818t1saazbm.jpg",
+    "mask": "masks/cju7f6cqy2ur20818t1saazbm.jpg"
+  },
+  {
+    "sample_id": "cju2rnkt22xep0801as160g9t",
+    "image": "images/cju2rnkt22xep0801as160g9t.jpg",
+    "mask": "masks/cju2rnkt22xep0801as160g9t.jpg"
+  },
+  {
+    "sample_id": "cjz14qsk2wci60794un9ozwmw",
+    "image": "images/cjz14qsk2wci60794un9ozwmw.jpg",
+    "mask": "masks/cjz14qsk2wci60794un9ozwmw.jpg"
+  },
+  {
+    "sample_id": "cju8bk8oirjhw0817hgkua2w8",
+    "image": "images/cju8bk8oirjhw0817hgkua2w8.jpg",
+    "mask": "masks/cju8bk8oirjhw0817hgkua2w8.jpg"
+  },
+  {
+    "sample_id": "cju2t9tdwuk700835kv0ljmtl",
+    "image": "images/cju2t9tdwuk700835kv0ljmtl.jpg",
+    "mask": "masks/cju2t9tdwuk700835kv0ljmtl.jpg"
+  },
+  {
+    "sample_id": "cju5xjn5mm78b09871spyqhhr",
+    "image": "images/cju5xjn5mm78b09871spyqhhr.jpg",
+    "mask": "masks/cju5xjn5mm78b09871spyqhhr.jpg"
+  },
+  {
+    "sample_id": "cju7bd1qu1mx409877xjxibox",
+    "image": "images/cju7bd1qu1mx409877xjxibox.jpg",
+    "mask": "masks/cju7bd1qu1mx409877xjxibox.jpg"
+  },
+  {
+    "sample_id": "cju8b542nr81x0871uxnkm9ih",
+    "image": "images/cju8b542nr81x0871uxnkm9ih.jpg",
+    "mask": "masks/cju8b542nr81x0871uxnkm9ih.jpg"
+  },
+  {
+    "sample_id": "cju324q101fhe08350wae9cif",
+    "image": "images/cju324q101fhe08350wae9cif.jpg",
+    "mask": "masks/cju324q101fhe08350wae9cif.jpg"
+  },
+  {
+    "sample_id": "cjyzk8qieoboa0848ogj51wwm",
+    "image": "images/cjyzk8qieoboa0848ogj51wwm.jpg",
+    "mask": "masks/cjyzk8qieoboa0848ogj51wwm.jpg"
+  },
+  {
+    "sample_id": "cju8cattbsivm0818p446wgel",
+    "image": "images/cju8cattbsivm0818p446wgel.jpg",
+    "mask": "masks/cju8cattbsivm0818p446wgel.jpg"
+  },
+  {
+    "sample_id": "cju89z6pqpqfx0817mfv8ixjc",
+    "image": "images/cju89z6pqpqfx0817mfv8ixjc.jpg",
+    "mask": "masks/cju89z6pqpqfx0817mfv8ixjc.jpg"
+  },
+  {
+    "sample_id": "cju2ntxtdzlvu0799xl3j9pan",
+    "image": "images/cju2ntxtdzlvu0799xl3j9pan.jpg",
+    "mask": "masks/cju2ntxtdzlvu0799xl3j9pan.jpg"
+  },
+  {
+    "sample_id": "cju774fmayxif0818u2g79usw",
+    "image": "images/cju774fmayxif0818u2g79usw.jpg",
+    "mask": "masks/cju774fmayxif0818u2g79usw.jpg"
+  },
+  {
+    "sample_id": "cju2xlcqxy9c60988vjacdznb",
+    "image": "images/cju2xlcqxy9c60988vjacdznb.jpg",
+    "mask": "masks/cju2xlcqxy9c60988vjacdznb.jpg"
+  },
+  {
+    "sample_id": "cju88l66no10s0850rsda7ej1",
+    "image": "images/cju88l66no10s0850rsda7ej1.jpg",
+    "mask": "masks/cju88l66no10s0850rsda7ej1.jpg"
+  },
+  {
+    "sample_id": "cju1g20bdwq6u0835e16xugcd",
+    "image": "images/cju1g20bdwq6u0835e16xugcd.jpg",
+    "mask": "masks/cju1g20bdwq6u0835e16xugcd.jpg"
+  },
+  {
+    "sample_id": "cju5f8hxdcxxn08188obby0ea",
+    "image": "images/cju5f8hxdcxxn08188obby0ea.jpg",
+    "mask": "masks/cju5f8hxdcxxn08188obby0ea.jpg"
+  },
+  {
+    "sample_id": "cju2rlqdnoz9k0993cpjae3x0",
+    "image": "images/cju2rlqdnoz9k0993cpjae3x0.jpg",
+    "mask": "masks/cju2rlqdnoz9k0993cpjae3x0.jpg"
+  },
+  {
+    "sample_id": "cju7emdni2py40871ivhxjtut",
+    "image": "images/cju7emdni2py40871ivhxjtut.jpg",
+    "mask": "masks/cju7emdni2py40871ivhxjtut.jpg"
+  },
+  {
+    "sample_id": "cju88v2f9oi8w0871hx9auh01",
+    "image": "images/cju88v2f9oi8w0871hx9auh01.jpg",
+    "mask": "masks/cju88v2f9oi8w0871hx9auh01.jpg"
+  },
+  {
+    "sample_id": "cju7deifq2fzn0755lc8idyh8",
+    "image": "images/cju7deifq2fzn0755lc8idyh8.jpg",
+    "mask": "masks/cju7deifq2fzn0755lc8idyh8.jpg"
+  },
+  {
+    "sample_id": "cju1cqc7n4gpy0855jt246k68",
+    "image": "images/cju1cqc7n4gpy0855jt246k68.jpg",
+    "mask": "masks/cju1cqc7n4gpy0855jt246k68.jpg"
+  },
+  {
+    "sample_id": "cju7amjna1ly40871ugiokehb",
+    "image": "images/cju7amjna1ly40871ugiokehb.jpg",
+    "mask": "masks/cju7amjna1ly40871ugiokehb.jpg"
+  },
+  {
+    "sample_id": "cju0roawvklrq0799vmjorwfv",
+    "image": "images/cju0roawvklrq0799vmjorwfv.jpg",
+    "mask": "masks/cju0roawvklrq0799vmjorwfv.jpg"
+  },
+  {
+    "sample_id": "cju30j1rgadut0801vuyrsnt8",
+    "image": "images/cju30j1rgadut0801vuyrsnt8.jpg",
+    "mask": "masks/cju30j1rgadut0801vuyrsnt8.jpg"
+  },
+  {
+    "sample_id": "cju160wshltz10993i1gmqxbe",
+    "image": "images/cju160wshltz10993i1gmqxbe.jpg",
+    "mask": "masks/cju160wshltz10993i1gmqxbe.jpg"
+  },
+  {
+    "sample_id": "cju5ccpvqash50850kb4bs22k",
+    "image": "images/cju5ccpvqash50850kb4bs22k.jpg",
+    "mask": "masks/cju5ccpvqash50850kb4bs22k.jpg"
+  },
+  {
+    "sample_id": "cjyzu3reghjya0794w7pwoi50",
+    "image": "images/cjyzu3reghjya0794w7pwoi50.jpg",
+    "mask": "masks/cjyzu3reghjya0794w7pwoi50.jpg"
+  },
+  {
+    "sample_id": "cju3y79ofj3va0871uqfb1mzo",
+    "image": "images/cju3y79ofj3va0871uqfb1mzo.jpg",
+    "mask": "masks/cju3y79ofj3va0871uqfb1mzo.jpg"
+  },
+  {
+    "sample_id": "cju5ufn3skquf0818dhapnhba",
+    "image": "images/cju5ufn3skquf0818dhapnhba.jpg",
+    "mask": "masks/cju5ufn3skquf0818dhapnhba.jpg"
+  },
+  {
+    "sample_id": "cju45ofd9ne1j0801ri8dup7t",
+    "image": "images/cju45ofd9ne1j0801ri8dup7t.jpg",
+    "mask": "masks/cju45ofd9ne1j0801ri8dup7t.jpg"
+  },
+  {
+    "sample_id": "cju2p0eveqtdc0835gpi3p93i",
+    "image": "images/cju2p0eveqtdc0835gpi3p93i.jpg",
+    "mask": "masks/cju2p0eveqtdc0835gpi3p93i.jpg"
+  },
+  {
+    "sample_id": "cju88nroho44508500129f1nh",
+    "image": "images/cju88nroho44508500129f1nh.jpg",
+    "mask": "masks/cju88nroho44508500129f1nh.jpg"
+  },
+  {
+    "sample_id": "cju85a8h8llwm07559wxg4t5w",
+    "image": "images/cju85a8h8llwm07559wxg4t5w.jpg",
+    "mask": "masks/cju85a8h8llwm07559wxg4t5w.jpg"
+  },
+  {
+    "sample_id": "cju7d9seq29zd0871nzl2uu5m",
+    "image": "images/cju7d9seq29zd0871nzl2uu5m.jpg",
+    "mask": "masks/cju7d9seq29zd0871nzl2uu5m.jpg"
+  },
+  {
+    "sample_id": "cju30gxjq0djk0988jytm49rs",
+    "image": "images/cju30gxjq0djk0988jytm49rs.jpg",
+    "mask": "masks/cju30gxjq0djk0988jytm49rs.jpg"
+  },
+  {
+    "sample_id": "cju2omjpeqj5a0988pjdlb8l1",
+    "image": "images/cju2omjpeqj5a0988pjdlb8l1.jpg",
+    "mask": "masks/cju2omjpeqj5a0988pjdlb8l1.jpg"
+  },
+  {
+    "sample_id": "cju7fpfzq2wyf0818xxd1oziv",
+    "image": "images/cju7fpfzq2wyf0818xxd1oziv.jpg",
+    "mask": "masks/cju7fpfzq2wyf0818xxd1oziv.jpg"
+  },
+  {
+    "sample_id": "cju2z1nxlzaj40835wj81s1iy",
+    "image": "images/cju2z1nxlzaj40835wj81s1iy.jpg",
+    "mask": "masks/cju2z1nxlzaj40835wj81s1iy.jpg"
+  },
+  {
+    "sample_id": "cju45v0pungu40871acnwtmu5",
+    "image": "images/cju45v0pungu40871acnwtmu5.jpg",
+    "mask": "masks/cju45v0pungu40871acnwtmu5.jpg"
+  },
+  {
+    "sample_id": "cju2zkpdl9h7t0799ix60teqg",
+    "image": "images/cju2zkpdl9h7t0799ix60teqg.jpg",
+    "mask": "masks/cju2zkpdl9h7t0799ix60teqg.jpg"
+  },
+  {
+    "sample_id": "cju8chdlqsu620755azjty1tj",
+    "image": "images/cju8chdlqsu620755azjty1tj.jpg",
+    "mask": "masks/cju8chdlqsu620755azjty1tj.jpg"
+  },
+  {
+    "sample_id": "cju85bf1algsq0871y9gtlq97",
+    "image": "images/cju85bf1algsq0871y9gtlq97.jpg",
+    "mask": "masks/cju85bf1algsq0871y9gtlq97.jpg"
+  },
+  {
+    "sample_id": "cju2lyynuymli0855g7fxgbhe",
+    "image": "images/cju2lyynuymli0855g7fxgbhe.jpg",
+    "mask": "masks/cju2lyynuymli0855g7fxgbhe.jpg"
+  },
+  {
+    "sample_id": "cju7dbppn28nx085097654msi",
+    "image": "images/cju7dbppn28nx085097654msi.jpg",
+    "mask": "masks/cju7dbppn28nx085097654msi.jpg"
+  },
+  {
+    "sample_id": "cju3tp94kfstl08181awh6z49",
+    "image": "images/cju3tp94kfstl08181awh6z49.jpg",
+    "mask": "masks/cju3tp94kfstl08181awh6z49.jpg"
+  },
+  {
+    "sample_id": "cju1h5w4wxajx0835mc954kxy",
+    "image": "images/cju1h5w4wxajx0835mc954kxy.jpg",
+    "mask": "masks/cju1h5w4wxajx0835mc954kxy.jpg"
+  },
+  {
+    "sample_id": "cjyzlw7f9faqr070129au64sq",
+    "image": "images/cjyzlw7f9faqr070129au64sq.jpg",
+    "mask": "masks/cjyzlw7f9faqr070129au64sq.jpg"
+  },
+  {
+    "sample_id": "cju34c1xfyz920993itxkkfad",
+    "image": "images/cju34c1xfyz920993itxkkfad.jpg",
+    "mask": "masks/cju34c1xfyz920993itxkkfad.jpg"
+  },
+  {
+    "sample_id": "cju7fnfv02tt90801djnix9m8",
+    "image": "images/cju7fnfv02tt90801djnix9m8.jpg",
+    "mask": "masks/cju7fnfv02tt90801djnix9m8.jpg"
+  },
+  {
+    "sample_id": "cju8bqxxurs6i0850mu7mtef9",
+    "image": "images/cju8bqxxurs6i0850mu7mtef9.jpg",
+    "mask": "masks/cju8bqxxurs6i0850mu7mtef9.jpg"
+  },
+  {
+    "sample_id": "cju1cnnziug1l0835yh4ropyg",
+    "image": "images/cju1cnnziug1l0835yh4ropyg.jpg",
+    "mask": "masks/cju1cnnziug1l0835yh4ropyg.jpg"
+  },
+  {
+    "sample_id": "cju5k3j3uf6de0817hszzfr7n",
+    "image": "images/cju5k3j3uf6de0817hszzfr7n.jpg",
+    "mask": "masks/cju5k3j3uf6de0817hszzfr7n.jpg"
+  }
+]

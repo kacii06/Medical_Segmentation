@@ -1,7 +1,15 @@
+import os
+
+# Transformers 5.x may fetch optional executable kernels from the Hub during
+# mode switches. Keep training on the reference PyTorch implementations unless
+# the environment explicitly opts in to Hub kernels.
+os.environ.setdefault("USE_HUB_KERNELS", "0")
+
 import argparse
 import collections
 import random
 import sys
+import time
 
 import numpy as np
 import torch
@@ -193,17 +201,39 @@ def main(
         valid_data_loader=valid_data_loader,
         lr_scheduler=lr_scheduler,
     )
+    train_started = time.perf_counter()
     trainer.train()
+    training_time_seconds = time.perf_counter() - train_started
+
+    best_ckpt = config.save_dir / "model_best.pth"
+    best_checkpoint = None
+    if best_ckpt.exists():
+        saved = torch.load(best_ckpt, map_location="cpu", weights_only=False)
+        best_checkpoint = {
+            key: saved[key]
+            for key in ("state_dict", "epoch", "monitor_best")
+            if key in saved
+        }
+        del saved
+    run_summary = {
+        "experiment_id": config.config.get("experiment_id"),
+        "run_id": config.config.get("run_id"),
+        "model_type": config["arch"].get("model_type"),
+        "train_fraction": config["data_loader"].get("train_fraction", 1.0),
+        "train_samples": len(data_loader.dataset),
+        "validation_samples": len(valid_data_loader.dataset) if valid_data_loader else 0,
+        "test_samples": len(test_data_loader.dataset) if test_data_loader else 0,
+        "optimizer_steps": trainer.global_train_step,
+        "epochs_completed": len(trainer.history),
+        "best_epoch": best_checkpoint.get("epoch") if best_checkpoint else None,
+        "best_validation_metric": best_checkpoint.get("monitor_best") if best_checkpoint else None,
+        "training_time_seconds": training_time_seconds,
+        "number_of_parameters": sum(p.numel() for p in trainer._unwrapped_model().parameters()),
+    }
 
     if test_data_loader is not None:
-        best_ckpt = config.save_dir / "model_best.pth"
-        if best_ckpt.exists():
-            checkpoint = torch.load(
-                best_ckpt,
-                map_location=device,
-                weights_only=False,
-            )
-            trainer._unwrapped_model().load_state_dict(checkpoint["state_dict"])
+        if best_checkpoint is not None:
+            trainer._unwrapped_model().load_state_dict(best_checkpoint["state_dict"])
             logger.info(f"Loaded best checkpoint from {best_ckpt}")
 
         model.eval()
@@ -234,8 +264,13 @@ def main(
             test_log[f"test_{name}"] = value / total_samples
 
         logger.info(f"Test evaluation results: {test_log}")
+        run_summary.update(test_log)
         if wandb is not None and wandb.run is not None:
             wandb.log(test_log)
+
+    write_json(run_summary, config.save_dir / "run_summary.json")
+    if wandb is not None and wandb.run is not None:
+        wandb.run.summary.update(run_summary)
 
     if wandb is not None and wandb.run is not None:
         try:

@@ -1,4 +1,6 @@
 import glob
+import hashlib
+import json
 import os
 import shutil
 import ssl
@@ -367,6 +369,92 @@ def split_indices(n, val_ratio, test_ratio, seed=123):
     )
 
 
+def pair_index_digest(image_paths, mask_paths, data_dir):
+    """Return a stable digest of the paired file index, using paths relative to data_dir."""
+    root = Path(data_dir).resolve()
+    pairs = sorted(
+        (
+            Path(image).resolve().relative_to(root).as_posix(),
+            Path(mask).resolve().relative_to(root).as_posix(),
+        )
+        for image, mask in zip(image_paths, mask_paths)
+    )
+    payload = json.dumps(pairs, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _manifest_dataset(manifest_path, data_dir, train_fraction):
+    """Load and validate the fixed split manifest used by data-efficiency runs."""
+    manifest_path = Path(manifest_path)
+    if not manifest_path.is_absolute():
+        manifest_path = Path.cwd() / manifest_path
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    root = Path(data_dir).resolve()
+
+    images, masks = find_image_mask_pairs(data_dir)
+    if not images:
+        raise FileNotFoundError(f"No image/mask pairs found in '{data_dir}'.")
+    current_digest = pair_index_digest(images, masks, data_dir)
+    if manifest.get("pair_index_sha256") != current_digest:
+        raise ValueError(
+            "The local image/mask pair index differs from the split manifest. "
+            "Regenerate and review the manifest before training."
+        )
+
+    try:
+        fraction = float(train_fraction)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("train_fraction must be a number in (0, 1].") from exc
+    if not 0.0 < fraction <= 1.0:
+        raise ValueError("train_fraction must be greater than 0 and at most 1.")
+
+    train_order = manifest.get("train_order")
+    train_100 = manifest.get("train_100")
+    validation = manifest.get("validation")
+    test = manifest.get("test")
+    if not all(isinstance(rows, list) for rows in (train_order, train_100, validation, test)):
+        raise ValueError("Split manifest is missing train_order/train_100/validation/test lists.")
+    train_keys = {(row["image"], row["mask"]) for row in train_order}
+    if train_keys != {(row["image"], row["mask"]) for row in train_100}:
+        raise ValueError("train_order and train_100 do not contain the same samples.")
+    n_train = int(len(train_order) * fraction)
+    if n_train < 1:
+        raise ValueError("train_fraction selects no training samples.")
+    selected_train = train_order[:n_train]
+
+    split_rows = [selected_train, validation, test]
+    split_keys = []
+    for rows in split_rows:
+        keys = [(row["image"], row["mask"]) for row in rows]
+        if len(set(keys)) != len(keys):
+            raise ValueError("A split contains duplicate image/mask pairs.")
+        split_keys.append(set(keys))
+    if any(split_keys[i] & split_keys[j] for i in range(3) for j in range(i + 1, 3)):
+        raise ValueError("Training, validation, and test samples overlap.")
+
+    def resolve(rows):
+        image_paths, mask_paths = [], []
+        for row in rows:
+            for key in ("image", "mask"):
+                rel = Path(row[key])
+                if rel.is_absolute() or ".." in rel.parts:
+                    raise ValueError(f"Manifest path must be relative to data_dir: {row[key]}")
+            image = (root / row["image"]).resolve()
+            mask = (root / row["mask"]).resolve()
+            if not image.is_relative_to(root) or not mask.is_relative_to(root):
+                raise ValueError("Manifest paths must stay inside data_dir.")
+            if not image.is_file() or not mask.is_file():
+                raise FileNotFoundError(f"Missing manifest pair: {image} | {mask}")
+            image_paths.append(str(image))
+            mask_paths.append(str(mask))
+        return image_paths, mask_paths
+
+    train_paths = resolve(selected_train)
+    valid_paths = resolve(validation)
+    test_paths = resolve(test)
+    return train_paths, valid_paths, test_paths
+
+
 def build_datasets(
     data_dir=None,
     img_size=(256, 256),
@@ -375,30 +463,41 @@ def build_datasets(
     seed=123,
     download=True,
     dataset="kvasir",
+    split_manifest=None,
+    train_fraction=1.0,
 ):
     """Build train / val / test datasets for ``dataset`` ('kvasir', 'isic', or 'vindr-cxr')."""
     canonical = normalize_dataset_name(dataset)
     cfg = DATASET_CONFIGS[canonical]
     resolved_dir = resolve_data_dir(data_dir, canonical)
 
-    ensure_dataset(resolved_dir, download=download, dataset=canonical)
-    image_paths, mask_paths = find_image_mask_pairs(resolved_dir)
+    if split_manifest:
+        train_paths, valid_paths, test_paths = _manifest_dataset(
+            split_manifest, resolved_dir, train_fraction
+        )
+    else:
+        ensure_dataset(resolved_dir, download=download, dataset=canonical)
+        image_paths, mask_paths = find_image_mask_pairs(resolved_dir)
 
-    train_idx, val_idx, test_idx = split_indices(
-        len(image_paths), val_ratio, test_ratio, seed
-    )
+        train_idx, val_idx, test_idx = split_indices(
+            len(image_paths), val_ratio, test_ratio, seed
+        )
+        train_paths = ([image_paths[i] for i in train_idx], [mask_paths[i] for i in train_idx])
+        valid_paths = ([image_paths[i] for i in val_idx], [mask_paths[i] for i in val_idx])
+        test_paths = ([image_paths[i] for i in test_idx], [mask_paths[i] for i in test_idx])
 
-    def make(idx, augment):
+    def make(paths, augment):
+        image_list, mask_list = paths
         return MedicalSegmentationDataset(
-            [image_paths[i] for i in idx],
-            [mask_paths[i] for i in idx],
+            image_list,
+            mask_list,
             img_size=img_size,
             augment=augment,
             allow_vflip=cfg["allow_vflip"],
             allow_color_jitter=cfg["allow_color_jitter"],
         )
 
-    return make(train_idx, True), make(val_idx, False), make(test_idx, False)
+    return make(train_paths, True), make(valid_paths, False), make(test_paths, False)
 
 
 if __name__ == "__main__":

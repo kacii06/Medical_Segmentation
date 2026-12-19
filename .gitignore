@@ -1,12 +1,12 @@
-﻿__pycache__/
+__pycache__/
 *.py[cod]
 data/
+checkpoint/
 checkpoints/
-results/
-experiments/*/checkpoints/
-experiments/comparison/results/
+*.pth
 .ipynb_checkpoints/
 .env
 venv/
+.venv/
 wandb/
 saved/

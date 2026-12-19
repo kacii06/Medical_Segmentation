@@ -1,0 +1,63 @@
+{
+  "sweep": false,
+  "name": "medseg-vuhaianh-20261214",
+  "n_gpu": 1,
+  "use_wandb": true,
+  "loss": "bce_dice",
+  "arch": {
+    "model_type": "pretrained",
+    "backbone": "resnet34",
+    "pretrained": true,
+    "in_channels": 3,
+    "num_classes": 1,
+    "base_c": 32,
+    "bilinear": false,
+    "segformer_name": "nvidia/mit-b0"
+  },
+  "data_loader": {
+    "data_dir": "data/Kvasir-SEG",
+    "download": false,
+    "batch_size": 16,
+    "img_size": 384,
+    "validation_split": 0.1,
+    "test_split": 0.1,
+    "num_workers": 2,
+    "dataset": "kvasir",
+    "split_manifest": "splits/manifest.json",
+    "train_fraction": 0.66
+  },
+  "optimizer": {
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "amsgrad": false,
+    "fused": false
+  },
+  "lr_scheduler": {
+    "max_lr": 0.002,
+    "pct_start": 0.125,
+    "div_factor": 10.0,
+    "final_div_factor": 100.0
+  },
+  "trainer": {
+    "compile": false,
+    "amp": false,
+    "warmup_epochs": 4,
+    "epochs": 100,
+    "save_dir": "checkpoint/data_efficiency",
+    "save_period": 5,
+    "verbosity": 2,
+    "monitor": "max val_dice_coeff",
+    "early_stop": 20,
+    "tensorboard": false
+  },
+  "run_id": "DE04",
+  "experiment_id": "DE04",
+  "experiment_label": "U-Net pretrained",
+  "wandb_entity": "hai-anh-medseg",
+  "wandb_run_name": "DE04-pretrained-66pct",
+  "wandb_group": "data-efficiency-kvasir",
+  "runtime_adjustments": {
+    "compile": "disabled because this Windows PyTorch installation has no working Triton",
+    "tensorboard": "disabled because TensorBoard is not installed; JSON and W&B logging remain enabled"
+  }
+}

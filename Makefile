@@ -1,6 +1,6 @@
 .PHONY: data
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python)
-CKPT   ?= saved/models/medseg/RUN_ID/checkpoint-epoch5.pth
+CKPT   ?= checkpoint/scratch_kvasir_1209_071134/model_best.pth
 
 help:  ## Show help
 	@grep -E '^[.a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
@@ -41,11 +41,17 @@ test: ## Evaluate a checkpoint on the test split (make test CKPT=.../model_best.
 segformer: ## Train SegFormer (make segformer SEGFORMER=nvidia/mit-b2)
 	$(PYTHON) main.py --model segformer --segformer_name $(or $(SEGFORMER),nvidia/mit-b0) $(ARGS)
 
-sam: ## Zero-shot SAM evaluation on the test split (make sam ARGS="--data_dir data/kvasir-seg --prompt box")
+sam: ## Zero-shot SAM evaluation on the test split (make sam ARGS="--data_dir data/Kvasir-SEG --prompt box")
 	$(PYTHON) sam_eval.py $(ARGS)
 
-visualize: ## Plot curves + predictions (make visualize RUN=saved/models/<name>/<run_id>)
-	$(PYTHON) visualize.py --run="$(RUN)"
+de-run: ## Run data-efficiency experiments (make de-run ARGS="--dry-run")
+	$(PYTHON) scripts/run_all.py $(ARGS)
+
+de-eval: ## Evaluate baseline and data-efficiency checkpoints on the fixed test split
+	$(PYTHON) scripts/evaluate.py $(ARGS)
+
+de-summary: ## Generate summary tables, figures, and Vietnamese report
+	$(PYTHON) scripts/summarize.py $(ARGS)
 
 wandb:
 	wandb server start --port 8088
